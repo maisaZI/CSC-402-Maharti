@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Exchange Skills screen -->
+    <string name="exchange_title">Exchange skills</string>
+    <string name="exchange_subtitle">Select your skills, then send a request.</string>
+    <string name="exchange_send_request">Send Request</string>
+    <string name="exchange_sending">Sending…</string>
+    <string name="exchange_skill_want">Skill I want</string>
+    <string name="exchange_skill_offer">Skill I offer</string>
+    <string name="exchange_profile_skills_hint">Options are limited to profile skills.</string>
+    <string name="exchange_request_sent">✓ Request sent — awaiting acceptance</string>
+    <string name="exchange_accepted">✓ Accepted — choose an available slot</string>
+    <string name="exchange_schedule_session">Schedule session</string>
+    <string name="exchange_send_failed">Could not send request. Please try again.</string>
+
+    <!-- Session Scheduling screen -->
+    <string name="session_title">Schedule session</string>
+    <string name="session_exchange_pair">%1$s ⇄ %2$s</string>
+    <string name="session_plan_title">EXCHANGE SESSION PLAN</string>
+    <string name="session_plan_partner_teaches">① %1$s teaches you: %2$s</string>
+    <string name="session_plan_you_teach">② You teach %1$s: %2$s</string>
+    <string name="session_choose_date">Choose a date</string>
+    <string name="session_partner_availability">Partner availability</string>
+    <string name="session_no_dates">No dates available yet.</string>
+    <string name="session_available_times">Available times</string>
+    <string name="session_no_times">No times available yet.</string>
+    <string name="session_where">Where will you meet?</string>
+    <string name="session_online">Online</string>
+    <string name="session_campus">Campus</string>
+    <string name="session_confirm">Confirm Session</string>
+    <string name="session_confirming">Confirming…</string>
+    <string name="session_confirm_failed">Could not confirm session. Please try again.</string>
+    <string name="session_confirmed">✓ Session confirmed!</string>
+    <string name="session_make_another">Make Another Request</string>
+</resources>
