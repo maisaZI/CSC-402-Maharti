@@ -9,11 +9,13 @@ import androidx.navigation.navArgument
 import com.example.maharti.data.ExchangeRequest
 import com.example.maharti.data.ExchangeStatus
 import com.example.maharti.data.sampleExchanges
-import com.example.maharti.ui.screens.BuildProfileScreen
+import com.example.maharti.data.repository.MahartiDemoAccount
+import com.example.maharti.data.repository.MahartiRepository
+import com.example.maharti.ui.screens.BuildProfileRoute
 import com.example.maharti.ui.screens.ExchangeRequestReceiverScreen
 import com.example.maharti.ui.screens.FiltersScreen
 import com.example.maharti.ui.screens.ForgotPasswordScreen
-import com.example.maharti.ui.screens.HomeScreen
+import com.example.maharti.ui.screens.HomeRoute
 import com.example.maharti.ui.screens.LoginScreen
 import com.example.maharti.ui.screens.MyExchangesScreen
 import com.example.maharti.ui.screens.NotificationsScreen
@@ -24,7 +26,12 @@ import com.example.maharti.ui.screens.SenderProfileScreen
 import com.example.maharti.ui.screens.SignUpScreen
 
 @Composable
-fun MahartiNavGraph(navController: NavHostController) {
+fun MahartiNavGraph(
+    navController: NavHostController,
+    repository: MahartiRepository,
+    // Replace the sample ID with the authenticated user's ID when login is connected to Room.
+    currentUserId: Long = MahartiDemoAccount.USER_ID
+) {
 
     var exchangeStatus by remember { mutableStateOf(ExchangeStatus.IDLE) }
     var exchangeRequest by remember { mutableStateOf<ExchangeRequest?>(null) }
@@ -62,11 +69,13 @@ fun MahartiNavGraph(navController: NavHostController) {
         }
 
         composable(Routes.BUILD_PROFILE) {
-            BuildProfileScreen(
+            BuildProfileRoute(
+                repository = repository,
+                userId = currentUserId,
                 onBack = {
                     if (!navController.popBackStack()) navController.navigate(Routes.HOME)
                 },
-                onSave = {
+                onSaved = {
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.BUILD_PROFILE) { inclusive = true }
                         launchSingleTop = true
@@ -76,10 +85,15 @@ fun MahartiNavGraph(navController: NavHostController) {
         }
 
         composable(Routes.HOME) {
-            HomeScreen(
+            HomeRoute(
+                repository = repository,
+                userId = currentUserId,
                 onNavigateToSearch = { navController.navigateToTab(Routes.SEARCH) },
                 onNotificationsClick = { navController.navigate(Routes.NOTIFICATIONS) },
-                onEditSkillsClick = { navController.navigate(Routes.BUILD_PROFILE) }
+                onEditSkillsClick = { navController.navigate(Routes.BUILD_PROFILE) },
+                onStudentClick = { studentId ->
+                    navController.navigate(Routes.receiverProfile(studentId.toString()))
+                }
             )
         }
 
