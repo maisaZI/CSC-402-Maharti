@@ -138,6 +138,12 @@ interface ExchangeRequestDao {
     @Query("SELECT * FROM ExchangeRequest WHERE receiverID = :userId ORDER BY createdAt DESC")
     suspend fun getReceivedByUser(userId: Long): List<ExchangeRequestEntity>
 
+    @Query("SELECT * FROM ExchangeRequest WHERE requestID = :requestId LIMIT 1")
+    suspend fun getById(requestId: Long): ExchangeRequestEntity?
+
+    @Query("SELECT * FROM ExchangeRequest WHERE senderID = :userId OR receiverID = :userId ORDER BY createdAt DESC")
+    fun observeAllForUser(userId: Long): Flow<List<ExchangeRequestEntity>>
+
     @Insert
     suspend fun insert(request: ExchangeRequestEntity): Long
 
@@ -152,6 +158,9 @@ interface ExchangeRequestDao {
 interface AvailabilityDao {
     @Query("SELECT * FROM Availability WHERE userID = :userId ORDER BY availableDate, startTime")
     suspend fun getByUser(userId: Long): List<AvailabilityEntity>
+
+    @Query("SELECT * FROM Availability WHERE userID = :userId ORDER BY availableDate, startTime")
+    fun observeByUser(userId: Long): Flow<List<AvailabilityEntity>>
 
     @Insert
     suspend fun insert(availability: AvailabilityEntity): Long
@@ -170,6 +179,9 @@ interface AvailabilityDao {
 interface SessionSchedulingDao {
     @Query("SELECT * FROM sessionScheduling WHERE requestID = :requestId ORDER BY sessionDate, startTime")
     suspend fun getByRequest(requestId: Long): List<SessionSchedulingEntity>
+
+    @Query("SELECT * FROM sessionScheduling WHERE requestID = :requestId ORDER BY sessionDate, startTime")
+    fun observeByRequest(requestId: Long): Flow<List<SessionSchedulingEntity>>
 
     @Insert
     suspend fun insert(session: SessionSchedulingEntity): Long
@@ -192,6 +204,11 @@ interface RatingDao {
     @Query("SELECT * FROM Rating WHERE requestID = :requestId ORDER BY ratingID DESC")
     suspend fun getByRequest(requestId: Long): List<RatingEntity>
 
+    @Query("SELECT * FROM Rating WHERE reviewedUserID = :userId ORDER BY ratingID DESC")
+    fun observeByUser(userId: Long): Flow<List<RatingEntity>>
+
+    @Query("SELECT * FROM Rating WHERE requestID = :requestId ORDER BY ratingID DESC")
+    fun observeByRequest(requestId: Long): Flow<List<RatingEntity>>
     @Query("""
         SELECT reviewedUserID AS userId,
                AVG(ratingValue) AS averageRating,

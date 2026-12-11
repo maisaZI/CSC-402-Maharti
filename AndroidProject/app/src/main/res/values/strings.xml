@@ -56,4 +56,35 @@
     <string name="build_error_select_both">Select at least one skill to teach and one skill to learn.</string>
     <string name="build_error_save">Your skill profile could not be saved. Please try again.</string>
     <string name="build_error_load">Your skills could not be loaded.</string>
+    <string name="receiver_profile_title">Student Profile</string>
+    <string name="receiver_verified_desc">Verified IAU student</string>
+    <string name="receiver_request_exchange">Request Skill Exchange</string>
+    <string name="receiver_teaches_section">SKILLS THEY TEACH</string>
+    <string name="receiver_learns_section">SKILLS THEY WANT TO LEARN</string>
+    <string name="receiver_no_teach_skills">No teaching skills listed yet.</string>
+    <string name="receiver_no_learn_skills">No learning goals listed yet.</string>
+    <string name="receiver_availability_section">AVAILABILITY</string>
+    <string name="receiver_no_availability">No available time slots posted yet.</string>
+    <string name="receiver_reviews_section">Student Reviews (%1$d)</string>
+    <string name="receiver_no_reviews_yet">No reviews yet. Be the first to exchange skills!</string>
+    <string name="receiver_not_found">This student profile could not be found.</string>
+    <string name="receiver_load_error">Could not load the student profile.</string>
+
+    <string name="review_screen_title">Rate &amp; Review Exchange</string>
+    <string name="review_partner_label">Exchange with %1$s</string>
+    <string name="review_skills_summary">You learned %1$s · You taught %2$s</string>
+    <string name="review_session_date">Session: %1$s</string>
+    <string name="review_previous_submitted">You previously rated this exchange %1$.1f ★. You can submit an updated review below.</string>
+    <string name="review_rating_prompt">How was your skill exchange?</string>
+    <string name="review_star_desc">Rate %1$d out of 5 stars</string>
+    <string name="review_selected_score">Selected rating: %1$d / 5</string>
+    <string name="review_comment_label">Review comment (optional)</string>
+    <string name="review_comment_placeholder">Share helpful feedback about your learning experience...</string>
+    <string name="review_char_counter">%1$d / %2$d</string>
+    <string name="review_submit_button">Submit Review</string>
+    <string name="review_error_missing_rating">Please select a star rating from 1 to 5 before submitting.</string>
+    <string name="review_error_comment_too_long">Keep your review comment within %1$d characters.</string>
+    <string name="review_error_submit_failed">Your review could not be saved. Please try again.</string>
+    <string name="review_not_found">No completed exchange was found to review.</string>
+    <string name="review_load_error">Could not load exchange details.</string>
 </resources>

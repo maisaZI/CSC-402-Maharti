@@ -19,6 +19,8 @@ import com.example.maharti.ui.screens.HomeRoute
 import com.example.maharti.ui.screens.LoginScreen
 import com.example.maharti.ui.screens.MyExchangesScreen
 import com.example.maharti.ui.screens.NotificationsScreen
+import com.example.maharti.ui.screens.ReceiverProfileRoute
+import com.example.maharti.ui.screens.ReviewExchangeRoute
 import com.example.maharti.ui.screens.ReceiverProfileScreen
 import com.example.maharti.ui.screens.ReviewExchangeScreen
 import com.example.maharti.ui.screens.SearchScreen
@@ -114,8 +116,15 @@ fun MahartiNavGraph(
         composable(
             route = Routes.RECEIVER_PROFILE,
             arguments = listOf(navArgument("studentId") { type = NavType.StringType })
-        ) {
-            ReceiverProfileScreen(
+        ) { backStackEntry ->
+            val rawId = backStackEntry.arguments?.getString("studentId")
+            val parsedStudentId = rawId?.toLongOrNull()
+                ?: rawId?.filter { it.isDigit() }?.toLongOrNull()
+                ?: 2L
+
+            ReceiverProfileRoute(
+                repository = repository,
+                studentId = parsedStudentId,
                 onBackClick = { navController.popBackStack() },
                 onRequestExchange = { navController.navigate(Routes.EXCHANGE) }
             )
@@ -184,8 +193,16 @@ fun MahartiNavGraph(
         composable(
             route = Routes.REVIEW,
             arguments = listOf(navArgument("exchangeId") { type = NavType.StringType })
-        ) {
-            ReviewExchangeScreen(
+        ) { backStackEntry ->
+            val rawExchangeId = backStackEntry.arguments?.getString("exchangeId")
+            val parsedExchangeId = rawExchangeId?.toLongOrNull()
+                ?: rawExchangeId?.filter { it.isDigit() }?.toLongOrNull()
+                ?: 1L
+
+            ReviewExchangeRoute(
+                repository = repository,
+                exchangeId = parsedExchangeId,
+                reviewerId = currentUserId,
                 onBackClick = { navController.popBackStack() },
                 onReviewSubmitted = { navController.popBackStack() }
             )

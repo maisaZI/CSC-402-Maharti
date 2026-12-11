@@ -21,12 +21,19 @@ import com.example.maharti.data.local.UserDao
 import com.example.maharti.data.local.UserEntity
 import com.example.maharti.data.local.UserSkillDao
 import com.example.maharti.data.local.UserSkillEntity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.LocalTime
+import java.util.Locale
+import kotlin.text.format
+import kotlin.text.insert
 
 class RoomMahartiRepository(
     private val database: MahartiDatabase,
@@ -39,6 +46,129 @@ class RoomMahartiRepository(
     private val sessionSchedulingDao: SessionSchedulingDao = database.sessionSchedulingDao(),
     private val ratingDao: RatingDao = database.ratingDao()
 ) : MahartiRepository {
+
+    override fun observeReceiverProfile(studentId: Long): Flow<ReceiverProfileSnapshot?> = combine(
+        userDao.observeById(studentId),
+        userDao.observeAll(),
+        userSkillDao.observeAllWithSkills(),
+        availabilityDao.observeByUser(studentId),
+        ratingDao.observeByUser(studentId)
+    ) { student, allUsers, allUserSkills, availabilities, ratings ->
+        if (student == null) return@combine null
+
+        val usersById = allUsers.associateBy { it.userID }
+        val studentSkills = allUserSkills.filter { it.userId == studentId }
+        val teachSkills = studentSkills.filter { it.skillType == SkillType.TEACH }.map { it.skillName }
+        val learnSkills = studentSkills.filter { it.skillType == SkillType.LEARN }.map { it.skillName }
+
+        val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
+        val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+
+        val slots = availabilities.map { slot ->
+            AvailabilitySlotItem(
+                id = slot.availabilityID,
+                dateText = slot.availableDate.format(dateFormatter),
+                timeRangeText = "${slot.startTime.format(timeFormatter)} - ${slot.endTime.format(timeFormatter)}"
+            )
+        }
+
+        val reviewItems = ratings.map { rating ->
+            StudentReviewItem(
+                id = rating.ratingID,
+                reviewerName = usersById[rating.reviewerID]?.fullName ?: "IAU Student",
+                ratingValue = rating.ratingValue,
+                reviewText = rating.reviewText
+            )
+        }
+
+        val avgRating = if (ratings.isNotEmpty()) ratings.map { it.ratingValue }.average() else null
+
+        ReceiverProfileSnapshot(
+            studentId = student.userID,
+            fullName = student.fullName,
+            major = student.major,
+            isVerified = student.isVerified,
+            availabilitySummary = student.availability,
+            averageRating = avgRating,
+            reviewCount = ratings.size,
+            teachSkills = teachSkills,
+            learnSkills = learnSkills,
+            availabilitySlots = slots,
+            reviews = reviewItems
+        )
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    override fun observeReviewExchange(
+        exchangeId: Long,
+        reviewerId: Long
+    ): Flow<ReviewExchangeSnapshot?> = combine(
+        exchangeRequestDao.observeAllForUser(reviewerId),
+        userDao.observeAll()
+    ) { userRequests, allUsers ->
+        val targetRequest = userRequests.firstOrNull { it.requestID == exchangeId }
+            ?: userRequests.firstOrNull()
+        targetRequest to allUsers.associateBy { it.userID }
+    }.flatMapLatest { (request, usersById) ->
+        if (request == null) {
+            flowOf(null)
+        } else {
+            combine(
+                sessionSchedulingDao.observeByRequest(request.requestID),
+                ratingDao.observeByRequest(request.requestID)
+            ) { sessions, ratings ->
+                val isSender = request.senderID == reviewerId
+                val partnerId = if (isSender) request.receiverID else request.senderID
+                val partner = usersById[partnerId]
+
+                val dateFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
+                val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+                val sessionText = sessions.firstOrNull()?.let { session ->
+                    "${session.sessionDate.format(dateFormatter)} · ${session.startTime.format(timeFormatter)}"
+                }
+
+                val existing = ratings.firstOrNull { it.reviewerID == reviewerId }?.let { rating ->
+                    StudentReviewItem(
+                        id = rating.ratingID,
+                        reviewerName = usersById[reviewerId]?.fullName ?: "You",
+                        ratingValue = rating.ratingValue,
+                        reviewText = rating.reviewText
+                    )
+                }
+
+                ReviewExchangeSnapshot(
+                    requestId = request.requestID,
+                    partnerId = partnerId,
+                    partnerName = partner?.fullName ?: "Student Partner",
+                    partnerMajor = partner?.major ?: "Computer Science",
+                    skillOffered = if (isSender) request.skillOffer else request.skillWant,
+                    skillLearned = if (isSender) request.skillWant else request.skillOffer,
+                    sessionDateText = sessionText,
+                    existingReview = existing
+                )
+            }
+        }
+    }
+
+    override suspend fun submitReview(
+        requestId: Long,
+        reviewerId: Long,
+        reviewedUserId: Long,
+        ratingValue: Double,
+        reviewText: String?
+    ) {
+        withContext(Dispatchers.IO) {
+            ratingDao.insert(
+                RatingEntity(
+                    requestID = requestId,
+                    reviewerID = reviewerId,
+                    reviewedUserID = reviewedUserId,
+                    ratingValue = ratingValue,
+                    reviewText = reviewText?.trim()?.takeIf { it.isNotEmpty() }
+                )
+            )
+        }
+    }
 
     override fun observeHome(userId: Long): Flow<HomeSnapshot> = combine(
         userDao.observeById(userId),
