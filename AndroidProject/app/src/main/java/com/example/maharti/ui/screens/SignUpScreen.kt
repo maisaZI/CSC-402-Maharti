@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -31,63 +32,225 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.maharti.R
+import com.example.maharti.ui.theme.CardLavender
+import com.example.maharti.ui.theme.MahartiTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-@Composable
-fun SignUpScreen(
-    modifier: Modifier = Modifier,
-    majors: List<String> = listOf(
+data class SignUpUserRecord(
+    val fullName: String,
+    val email: String,
+    val major: String,
+    val password: String,
+    val isVerified: Boolean = true,
+    val availability: String = ""
+)
+
+fun interface SignUpRepository {
+    suspend fun registerUser(record: SignUpUserRecord): Result<Long>
+}
+
+data class SignUpUiState(
+    val fullName: String = "",
+    val universityEmail: String = "",
+    val majors: List<String> = emptyList(),
+    val selectedMajor: String = "",
+    val password: String = "",
+    val confirmPassword: String = "",
+    val isLoading: Boolean = false,
+    val errorMessageResId: Int? = null,
+    val isSignUpSuccess: Boolean = false
+)
+
+class SignUpViewModel(
+    private val repository: SignUpRepository? = null,
+    initialMajors: List<String> = listOf(
         "Computer Science",
         "Information Technology",
         "Software Engineering",
         "Cybersecurity"
-    ),
+    )
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(
+        SignUpUiState(
+            majors = initialMajors,
+            selectedMajor = initialMajors.firstOrNull().orEmpty()
+        )
+    )
+    val uiState: StateFlow<SignUpUiState> = _uiState.asStateFlow()
+
+    fun onFullNameChange(value: String) {
+        _uiState.update { it.copy(fullName = value, errorMessageResId = null) }
+    }
+
+    fun onUniversityEmailChange(value: String) {
+        _uiState.update { it.copy(universityEmail = value, errorMessageResId = null) }
+    }
+
+    fun onMajorSelected(major: String) {
+        _uiState.update { it.copy(selectedMajor = major, errorMessageResId = null) }
+    }
+
+    fun onPasswordChange(value: String) {
+        _uiState.update { it.copy(password = value, errorMessageResId = null) }
+    }
+
+    fun onConfirmPasswordChange(value: String) {
+        _uiState.update { it.copy(confirmPassword = value, errorMessageResId = null) }
+    }
+
+    fun onCreateAccountClick() {
+        val current = _uiState.value
+        val trimmedName = current.fullName.trim()
+        val trimmedEmail = current.universityEmail.trim()
+
+        if (trimmedName.isBlank() || trimmedEmail.isBlank() ||
+            current.password.isBlank() || current.confirmPassword.isBlank()
+        ) {
+            _uiState.update { it.copy(errorMessageResId = R.string.err_signup_empty_fields) }
+            return
+        }
+
+        if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
+            _uiState.update { it.copy(errorMessageResId = R.string.err_signup_invalid_email) }
+            return
+        }
+
+        val hasMinLength = current.password.length >= 8
+        val hasDigit = current.password.any { it.isDigit() }
+        val hasUpper = current.password.any { it.isUpperCase() }
+        if (!hasMinLength || !hasDigit || !hasUpper) {
+            _uiState.update { it.copy(errorMessageResId = R.string.err_signup_weak_password) }
+            return
+        }
+
+        if (current.password != current.confirmPassword) {
+            _uiState.update { it.copy(errorMessageResId = R.string.err_signup_password_mismatch) }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessageResId = null) }
+            val record = SignUpUserRecord(
+                fullName = trimmedName,
+                email = trimmedEmail,
+                major = current.selectedMajor,
+                password = current.password
+            )
+
+            val result = if (repository != null) {
+                repository.registerUser(record)
+            } else {
+                delay(400)
+                Result.success(1L)
+            }
+
+            result.fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isSignUpSuccess = true,
+                            errorMessageResId = null
+                        )
+                    }
+                },
+                onFailure = {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessageResId = R.string.err_signup_save_failed
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun consumeNavigationEvent() {
+        _uiState.update { it.copy(isSignUpSuccess = false) }
+    }
+}
+
+@Composable
+fun SignUpScreen(
+    modifier: Modifier = Modifier,
+    viewModel: SignUpViewModel = viewModel(),
     onBackClick: () -> Unit = {},
-    onCreateAccountClick: (
-        fullName: String,
-        universityEmail: String,
-        major: String,
-        password: String,
-        confirmPassword: String
-    ) -> Unit = { _, _, _, _, _ -> },
+    onSignUpSuccess: () -> Unit = {},
     onLoginClick: () -> Unit = {}
 ) {
-    var fullName by remember { mutableStateOf("") }
-    var universityEmail by remember { mutableStateOf("") }
-    var selectedMajor by remember { mutableStateOf(majors.firstOrNull().orEmpty()) }
-    var majorMenuExpanded by remember { mutableStateOf(false) }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
+    val uiState by viewModel.uiState.collectAsState()
 
-    val screenBackground = Color(0xFFFFFDF8)
-    val surfaceWhite = Color(0xFFFFFFFF)
-    val backButtonBg = Color(0xFFF3EDF7)
-    val borderColor = Color(0xFFE7E0EC)
-    val primaryPurple = Color(0xFF671AB6)
-    val textDark = Color(0xFF1D1B20)
-    val textMuted = Color(0xFF6E6A73)
+    LaunchedEffect(uiState.isSignUpSuccess) {
+        if (uiState.isSignUpSuccess) {
+            viewModel.consumeNavigationEvent()
+            onSignUpSuccess()
+        }
+    }
+
+    SignUpContent(
+        uiState = uiState,
+        onBackClick = onBackClick,
+        onFullNameChange = viewModel::onFullNameChange,
+        onUniversityEmailChange = viewModel::onUniversityEmailChange,
+        onMajorSelected = viewModel::onMajorSelected,
+        onPasswordChange = viewModel::onPasswordChange,
+        onConfirmPasswordChange = viewModel::onConfirmPasswordChange,
+        onCreateAccountClick = viewModel::onCreateAccountClick,
+        onLoginClick = onLoginClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun SignUpContent(
+    uiState: SignUpUiState,
+    onBackClick: () -> Unit,
+    onFullNameChange: (String) -> Unit,
+    onUniversityEmailChange: (String) -> Unit,
+    onMajorSelected: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onCreateAccountClick: () -> Unit,
+    onLoginClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var majorMenuExpanded by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    val colorScheme = MaterialTheme.colorScheme
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(screenBackground)
+            .background(colorScheme.background)
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        // Top Header: Back Button + Title + Subtitle
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -96,13 +259,13 @@ fun SignUpScreen(
                 onClick = onBackClick,
                 modifier = Modifier.size(44.dp),
                 shape = RoundedCornerShape(12.dp),
-                color = backButtonBg
+                color = CardLavender
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = primaryPurple
+                        contentDescription = stringResource(R.string.cd_navigate_back),
+                        tint = colorScheme.primary
                     )
                 }
             }
@@ -114,113 +277,104 @@ fun SignUpScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Create your account",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp
-                    ),
-                    color = textDark,
+                    text = stringResource(R.string.signup_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onBackground,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Join a campus community built around sharing.",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                    color = textMuted,
+                    text = stringResource(R.string.signup_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
             }
 
-            // Spacer to keep title centered relative to back button
             Spacer(modifier = Modifier.size(44.dp))
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Full Name
-        FieldLabel(text = "Full Name", color = textDark)
+        SignUpFieldLabel(text = stringResource(R.string.label_full_name))
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
-            value = fullName,
-            onValueChange = { fullName = it },
+            value = uiState.fullName,
+            onValueChange = onFullNameChange,
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             placeholder = {
                 Text(
-                    text = "Enter full name",
-                    color = textMuted,
-                    fontSize = 14.sp
+                    text = stringResource(R.string.hint_full_name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant
                 )
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = surfaceWhite,
-                unfocusedContainerColor = surfaceWhite,
-                focusedBorderColor = primaryPurple,
-                unfocusedBorderColor = borderColor,
-                focusedTextColor = textDark,
-                unfocusedTextColor = textDark
+                focusedContainerColor = colorScheme.surface,
+                unfocusedContainerColor = colorScheme.surface,
+                focusedBorderColor = colorScheme.primary,
+                unfocusedBorderColor = colorScheme.outlineVariant,
+                focusedTextColor = colorScheme.onSurface,
+                unfocusedTextColor = colorScheme.onSurface
             )
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // University Email
-        FieldLabel(text = "University Email", color = textDark)
+        SignUpFieldLabel(text = stringResource(R.string.label_university_email))
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
-            value = universityEmail,
-            onValueChange = { universityEmail = it },
+            value = uiState.universityEmail,
+            onValueChange = onUniversityEmailChange,
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             placeholder = {
                 Text(
-                    text = "Enter university email",
-                    color = textMuted,
-                    fontSize = 14.sp
+                    text = stringResource(R.string.hint_university_email),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant
                 )
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = surfaceWhite,
-                unfocusedContainerColor = surfaceWhite,
-                focusedBorderColor = primaryPurple,
-                unfocusedBorderColor = borderColor,
-                focusedTextColor = textDark,
-                unfocusedTextColor = textDark
+                focusedContainerColor = colorScheme.surface,
+                unfocusedContainerColor = colorScheme.surface,
+                focusedBorderColor = colorScheme.primary,
+                unfocusedBorderColor = colorScheme.outlineVariant,
+                focusedTextColor = colorScheme.onSurface,
+                unfocusedTextColor = colorScheme.onSurface
             )
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Major Dropdown Layout
-        FieldLabel(text = "Major", color = textDark)
+        SignUpFieldLabel(text = stringResource(R.string.label_major))
         Spacer(modifier = Modifier.height(6.dp))
         Box(modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
-                value = selectedMajor,
+                value = uiState.selectedMajor,
                 onValueChange = {},
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { majorMenuExpanded = true },
+                modifier = Modifier.fillMaxWidth(),
                 enabled = false,
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 trailingIcon = {
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = "Select major",
-                        tint = textMuted
+                        contentDescription = stringResource(R.string.cd_select_major),
+                        tint = colorScheme.onSurfaceVariant
                     )
                 },
                 colors = OutlinedTextFieldDefaults.colors(
-                    disabledContainerColor = surfaceWhite,
-                    disabledBorderColor = borderColor,
-                    disabledTextColor = textDark
+                    disabledContainerColor = colorScheme.surface,
+                    disabledBorderColor = colorScheme.outlineVariant,
+                    disabledTextColor = colorScheme.onSurface
                 )
             )
 
-            // Invisible clickable overlay so tapping anywhere opens the menu
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -230,13 +384,19 @@ fun SignUpScreen(
             DropdownMenu(
                 expanded = majorMenuExpanded,
                 onDismissRequest = { majorMenuExpanded = false },
-                modifier = Modifier.background(surfaceWhite)
+                modifier = Modifier.background(colorScheme.surface)
             ) {
-                majors.forEach { majorOption ->
+                uiState.majors.forEach { majorOption ->
                     DropdownMenuItem(
-                        text = { Text(text = majorOption, color = textDark) },
+                        text = {
+                            Text(
+                                text = majorOption,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurface
+                            )
+                        },
                         onClick = {
-                            selectedMajor = majorOption
+                            onMajorSelected(majorOption)
                             majorMenuExpanded = false
                         }
                     )
@@ -246,141 +406,143 @@ fun SignUpScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Password
-        FieldLabel(text = "Password", color = textDark)
+        SignUpFieldLabel(text = stringResource(R.string.label_password))
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
+            value = uiState.password,
+            onValueChange = onPasswordChange,
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             visualTransformation = PasswordVisualTransformation(),
             placeholder = {
                 Text(
-                    text = "Enter password",
-                    color = textMuted,
-                    fontSize = 14.sp
+                    text = stringResource(R.string.hint_password),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant
                 )
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = surfaceWhite,
-                unfocusedContainerColor = surfaceWhite,
-                focusedBorderColor = primaryPurple,
-                unfocusedBorderColor = borderColor,
-                focusedTextColor = textDark,
-                unfocusedTextColor = textDark
+                focusedContainerColor = colorScheme.surface,
+                unfocusedContainerColor = colorScheme.surface,
+                focusedBorderColor = colorScheme.primary,
+                unfocusedBorderColor = colorScheme.outlineVariant,
+                focusedTextColor = colorScheme.onSurface,
+                unfocusedTextColor = colorScheme.onSurface
             )
         )
 
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "8+ characters • 1 number • 1 uppercase letter",
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-            color = textMuted
+            text = stringResource(R.string.password_requirements),
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Confirm Password
-        FieldLabel(text = "Confirm Password", color = textDark)
+        SignUpFieldLabel(text = stringResource(R.string.label_confirm_password))
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
-            value = confirmPassword,
-            onValueChange = { confirmPassword = it },
+            value = uiState.confirmPassword,
+            onValueChange = onConfirmPasswordChange,
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             visualTransformation = PasswordVisualTransformation(),
             placeholder = {
                 Text(
-                    text = "Enter confirm password",
-                    color = textMuted,
-                    fontSize = 14.sp
+                    text = stringResource(R.string.hint_confirm_password),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant
                 )
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = surfaceWhite,
-                unfocusedContainerColor = surfaceWhite,
-                focusedBorderColor = primaryPurple,
-                unfocusedBorderColor = borderColor,
-                focusedTextColor = textDark,
-                unfocusedTextColor = textDark
+                focusedContainerColor = colorScheme.surface,
+                unfocusedContainerColor = colorScheme.surface,
+                focusedBorderColor = colorScheme.primary,
+                unfocusedBorderColor = colorScheme.outlineVariant,
+                focusedTextColor = colorScheme.onSurface,
+                unfocusedTextColor = colorScheme.onSurface
             )
         )
 
+        if (uiState.errorMessageResId != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = stringResource(uiState.errorMessageResId),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = colorScheme.error
+            )
+        }
+
         Spacer(modifier = Modifier.height(22.dp))
 
-        // Primary CTA Button
         Button(
-            onClick = {
-                onCreateAccountClick(
-                    fullName,
-                    universityEmail,
-                    selectedMajor,
-                    password,
-                    confirmPassword
-                )
-            },
+            onClick = onCreateAccountClick,
+            enabled = !uiState.isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = primaryPurple,
-                contentColor = Color.White
+                containerColor = colorScheme.primary,
+                contentColor = colorScheme.onPrimary
             ),
             contentPadding = PaddingValues(horizontal = 16.dp)
         ) {
-            Text(
-                text = "Create Account",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp
+            if (uiState.isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    color = colorScheme.onPrimary,
+                    strokeWidth = 2.dp
                 )
-            )
+            } else {
+                Text(
+                    text = stringResource(R.string.btn_create_account),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Footer Link: Already have an account? Log in
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
             horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Already have an account? ",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                color = primaryPurple
+                text = stringResource(R.string.already_have_account_prefix) + " ",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.primary
             )
             Text(
-                text = "Log in",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
-                ),
-                color = primaryPurple,
-                modifier = Modifier.clickable { onLoginClick() }
+                text = stringResource(R.string.action_log_in),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onLoginClick)
             )
         }
     }
 }
 
 @Composable
-private fun FieldLabel(
+private fun SignUpFieldLabel(
     text: String,
-    color: Color,
     modifier: Modifier = Modifier
 ) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp
-        ),
-        color = color,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onBackground,
         modifier = modifier
     )
 }
@@ -388,5 +550,25 @@ private fun FieldLabel(
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun SignUpScreenPreview() {
-    SignUpScreen()
+    MahartiTheme {
+        SignUpContent(
+            uiState = SignUpUiState(
+                majors = listOf(
+                    "Computer Science",
+                    "Information Technology",
+                    "Software Engineering",
+                    "Cybersecurity"
+                ),
+                selectedMajor = "Computer Science"
+            ),
+            onBackClick = {},
+            onFullNameChange = {},
+            onUniversityEmailChange = {},
+            onMajorSelected = {},
+            onPasswordChange = {},
+            onConfirmPasswordChange = {},
+            onCreateAccountClick = {},
+            onLoginClick = {}
+        )
+    }
 }
