@@ -1,0 +1,709 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "929d402e784b4d9fa84a02a321800e78",
+    "entities": [
+      {
+        "tableName": "User",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`userID` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fullName` TEXT NOT NULL, `email` TEXT NOT NULL, `major` TEXT NOT NULL, `isVerified` INTEGER NOT NULL, `availability` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "userID",
+            "columnName": "userID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fullName",
+            "columnName": "fullName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "major",
+            "columnName": "major",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isVerified",
+            "columnName": "isVerified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "availability",
+            "columnName": "availability",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "userID"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_User_email",
+            "unique": true,
+            "columnNames": [
+              "email"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_User_email` ON `${TABLE_NAME}` (`email`)"
+          }
+        ]
+      },
+      {
+        "tableName": "Skill",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`skillID` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `categoryID` INTEGER NOT NULL, `skillName` TEXT NOT NULL, FOREIGN KEY(`categoryID`) REFERENCES `Category`(`categoryID`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "skillID",
+            "columnName": "skillID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoryID",
+            "columnName": "categoryID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skillName",
+            "columnName": "skillName",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "skillID"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Skill_categoryID",
+            "unique": false,
+            "columnNames": [
+              "categoryID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Skill_categoryID` ON `${TABLE_NAME}` (`categoryID`)"
+          },
+          {
+            "name": "index_Skill_skillName",
+            "unique": true,
+            "columnNames": [
+              "skillName"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Skill_skillName` ON `${TABLE_NAME}` (`skillName`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Category",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "categoryID"
+            ],
+            "referencedColumns": [
+              "categoryID"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Category",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`categoryID` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `categoryName` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "categoryID",
+            "columnName": "categoryID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoryName",
+            "columnName": "categoryName",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "categoryID"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Category_categoryName",
+            "unique": true,
+            "columnNames": [
+              "categoryName"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Category_categoryName` ON `${TABLE_NAME}` (`categoryName`)"
+          }
+        ]
+      },
+      {
+        "tableName": "UserSkill",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`userSkillID` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `userID` INTEGER NOT NULL, `skillID` INTEGER NOT NULL, `skillType` TEXT NOT NULL, FOREIGN KEY(`userID`) REFERENCES `User`(`userID`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`skillID`) REFERENCES `Skill`(`skillID`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "userSkillID",
+            "columnName": "userSkillID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userID",
+            "columnName": "userID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skillID",
+            "columnName": "skillID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skillType",
+            "columnName": "skillType",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "userSkillID"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_UserSkill_userID",
+            "unique": false,
+            "columnNames": [
+              "userID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_UserSkill_userID` ON `${TABLE_NAME}` (`userID`)"
+          },
+          {
+            "name": "index_UserSkill_skillID",
+            "unique": false,
+            "columnNames": [
+              "skillID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_UserSkill_skillID` ON `${TABLE_NAME}` (`skillID`)"
+          },
+          {
+            "name": "index_UserSkill_userID_skillID_skillType",
+            "unique": true,
+            "columnNames": [
+              "userID",
+              "skillID",
+              "skillType"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_UserSkill_userID_skillID_skillType` ON `${TABLE_NAME}` (`userID`, `skillID`, `skillType`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "User",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "userID"
+            ],
+            "referencedColumns": [
+              "userID"
+            ]
+          },
+          {
+            "table": "Skill",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "skillID"
+            ],
+            "referencedColumns": [
+              "skillID"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "ExchangeRequest",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`requestID` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `senderID` INTEGER NOT NULL, `receiverID` INTEGER NOT NULL, `skillOffer` TEXT NOT NULL, `skillWant` TEXT NOT NULL, `status` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`senderID`) REFERENCES `User`(`userID`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`receiverID`) REFERENCES `User`(`userID`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "requestID",
+            "columnName": "requestID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "senderID",
+            "columnName": "senderID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "receiverID",
+            "columnName": "receiverID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skillOffer",
+            "columnName": "skillOffer",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skillWant",
+            "columnName": "skillWant",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "requestID"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_ExchangeRequest_senderID",
+            "unique": false,
+            "columnNames": [
+              "senderID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ExchangeRequest_senderID` ON `${TABLE_NAME}` (`senderID`)"
+          },
+          {
+            "name": "index_ExchangeRequest_receiverID",
+            "unique": false,
+            "columnNames": [
+              "receiverID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ExchangeRequest_receiverID` ON `${TABLE_NAME}` (`receiverID`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "User",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "senderID"
+            ],
+            "referencedColumns": [
+              "userID"
+            ]
+          },
+          {
+            "table": "User",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "receiverID"
+            ],
+            "referencedColumns": [
+              "userID"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Availability",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`availabilityID` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `userID` INTEGER NOT NULL, `availableDate` TEXT NOT NULL, `startTime` TEXT NOT NULL, `endTime` TEXT NOT NULL, FOREIGN KEY(`userID`) REFERENCES `User`(`userID`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "availabilityID",
+            "columnName": "availabilityID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userID",
+            "columnName": "userID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "availableDate",
+            "columnName": "availableDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startTime",
+            "columnName": "startTime",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endTime",
+            "columnName": "endTime",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "availabilityID"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Availability_userID",
+            "unique": false,
+            "columnNames": [
+              "userID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Availability_userID` ON `${TABLE_NAME}` (`userID`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "User",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "userID"
+            ],
+            "referencedColumns": [
+              "userID"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sessionScheduling",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionID` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `requestID` INTEGER NOT NULL, `availabilityID` INTEGER NOT NULL, `sessionDate` TEXT NOT NULL, `startTime` TEXT NOT NULL, `endTime` TEXT NOT NULL, `location` TEXT, `meetingLink` TEXT, `status` TEXT NOT NULL, FOREIGN KEY(`requestID`) REFERENCES `ExchangeRequest`(`requestID`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`availabilityID`) REFERENCES `Availability`(`availabilityID`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "sessionID",
+            "columnName": "sessionID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requestID",
+            "columnName": "requestID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "availabilityID",
+            "columnName": "availabilityID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionDate",
+            "columnName": "sessionDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startTime",
+            "columnName": "startTime",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endTime",
+            "columnName": "endTime",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "location",
+            "columnName": "location",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "meetingLink",
+            "columnName": "meetingLink",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "sessionID"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sessionScheduling_requestID",
+            "unique": false,
+            "columnNames": [
+              "requestID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sessionScheduling_requestID` ON `${TABLE_NAME}` (`requestID`)"
+          },
+          {
+            "name": "index_sessionScheduling_availabilityID",
+            "unique": false,
+            "columnNames": [
+              "availabilityID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sessionScheduling_availabilityID` ON `${TABLE_NAME}` (`availabilityID`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "ExchangeRequest",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "requestID"
+            ],
+            "referencedColumns": [
+              "requestID"
+            ]
+          },
+          {
+            "table": "Availability",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "availabilityID"
+            ],
+            "referencedColumns": [
+              "availabilityID"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Rating",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`ratingID` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `requestID` INTEGER NOT NULL, `reviewerID` INTEGER NOT NULL, `reviewedUserID` INTEGER NOT NULL, `ratingValue` REAL NOT NULL, `reviewText` TEXT, FOREIGN KEY(`requestID`) REFERENCES `ExchangeRequest`(`requestID`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`reviewerID`) REFERENCES `User`(`userID`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`reviewedUserID`) REFERENCES `User`(`userID`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "ratingID",
+            "columnName": "ratingID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requestID",
+            "columnName": "requestID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reviewerID",
+            "columnName": "reviewerID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reviewedUserID",
+            "columnName": "reviewedUserID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ratingValue",
+            "columnName": "ratingValue",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reviewText",
+            "columnName": "reviewText",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "ratingID"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Rating_requestID",
+            "unique": false,
+            "columnNames": [
+              "requestID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Rating_requestID` ON `${TABLE_NAME}` (`requestID`)"
+          },
+          {
+            "name": "index_Rating_reviewerID",
+            "unique": false,
+            "columnNames": [
+              "reviewerID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Rating_reviewerID` ON `${TABLE_NAME}` (`reviewerID`)"
+          },
+          {
+            "name": "index_Rating_reviewedUserID",
+            "unique": false,
+            "columnNames": [
+              "reviewedUserID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Rating_reviewedUserID` ON `${TABLE_NAME}` (`reviewedUserID`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "ExchangeRequest",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "requestID"
+            ],
+            "referencedColumns": [
+              "requestID"
+            ]
+          },
+          {
+            "table": "User",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "reviewerID"
+            ],
+            "referencedColumns": [
+              "userID"
+            ]
+          },
+          {
+            "table": "User",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "reviewedUserID"
+            ],
+            "referencedColumns": [
+              "userID"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "PasswordReset",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`resetID` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `userID` INTEGER NOT NULL, `tokenHash` TEXT NOT NULL, `expiresAt` INTEGER NOT NULL, `usedAt` INTEGER, FOREIGN KEY(`userID`) REFERENCES `User`(`userID`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "resetID",
+            "columnName": "resetID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userID",
+            "columnName": "userID",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tokenHash",
+            "columnName": "tokenHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expiresAt",
+            "columnName": "expiresAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "usedAt",
+            "columnName": "usedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "resetID"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_PasswordReset_userID",
+            "unique": false,
+            "columnNames": [
+              "userID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_PasswordReset_userID` ON `${TABLE_NAME}` (`userID`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "User",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "userID"
+            ],
+            "referencedColumns": [
+              "userID"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '929d402e784b4d9fa84a02a321800e78')"
+    ]
+  }
+}
