@@ -1,6 +1,5 @@
 package com.example.maharti.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,109 +37,223 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.maharti.R
+import com.example.maharti.ui.theme.CardLavender
+import com.example.maharti.ui.theme.MahartiTheme
+import com.example.maharti.ui.theme.Mint
+import com.example.maharti.ui.theme.Red
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class ReceiverRequestUiModel(
+    val requestId: Int = 1,
     val senderName: String,
     val badgeText: String,
     val majorAndRating: String,
     val teachesSkill: String,
     val youTeachSkill: String,
     val message: String,
-    val availability: String
+    val availability: String,
+    val status: String = "PENDING"
 )
 
-private enum class ReceiverBottomTab(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Default.Home),
-    PROFILE("Profile", Icons.Default.Person),
-    EXCHANGES("Exchanges", Icons.AutoMirrored.Filled.CompareArrows),
-    SEARCH("Search", Icons.Default.Search),
-    REQUESTS("Requests", Icons.Outlined.Inbox)
+private enum class ReceiverBottomTab(
+    val routeKey: String,
+    val labelResId: Int,
+    val icon: ImageVector
+) {
+    HOME("home", R.string.nav_home, Icons.Default.Home),
+    PROFILE("profile", R.string.nav_profile, Icons.Default.Person),
+    EXCHANGES("exchanges", R.string.nav_exchanges, Icons.AutoMirrored.Filled.CompareArrows),
+    SEARCH("search", R.string.nav_search, Icons.Default.Search),
+    REQUESTS("requests", R.string.nav_requests, Icons.Outlined.Inbox)
 }
+
+data class ReceiverRequestUiState(
+    val requestData: ReceiverRequestUiModel = defaultReceiverRequest(),
+    val showDeclineConfirm: Boolean = false,
+    val selectedTabRoute: String = ReceiverBottomTab.REQUESTS.routeKey,
+    val navigateToScheduleRequestId: Int? = null,
+    val feedbackMessageResId: Int? = null
+)
+
+fun interface ExchangeRequestReceiverRepository {
+    suspend fun updateRequestStatus(requestId: Int, status: String)
+}
+
+class ExchangeRequestReceiverViewModel(
+    private val repository: ExchangeRequestReceiverRepository? = null,
+    initialRequest: ReceiverRequestUiModel = defaultReceiverRequest()
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(
+        ReceiverRequestUiState(requestData = initialRequest)
+    )
+    val uiState: StateFlow<ReceiverRequestUiState> = _uiState.asStateFlow()
+
+    fun onAcceptExchangeClick() {
+        val reqId = _uiState.value.requestData.requestId
+        viewModelScope.launch {
+            repository?.updateRequestStatus(reqId, "ACCEPTED")
+            _uiState.update {
+                it.copy(
+                    requestData = it.requestData.copy(status = "ACCEPTED"),
+                    showDeclineConfirm = false,
+                    navigateToScheduleRequestId = reqId,
+                    feedbackMessageResId = R.string.msg_request_accepted
+                )
+            }
+        }
+    }
+
+    fun onDeclineClick() {
+        _uiState.update { it.copy(showDeclineConfirm = true) }
+    }
+
+    fun onCancelDeclineClick() {
+        _uiState.update { it.copy(showDeclineConfirm = false) }
+    }
+
+    fun onConfirmDeclineClick() {
+        val reqId = _uiState.value.requestData.requestId
+        viewModelScope.launch {
+            repository?.updateRequestStatus(reqId, "DECLINED")
+            _uiState.update {
+                it.copy(
+                    requestData = it.requestData.copy(status = "DECLINED"),
+                    showDeclineConfirm = false,
+                    feedbackMessageResId = R.string.msg_request_declined
+                )
+            }
+        }
+    }
+
+    fun onReportRequestClick() {
+        _uiState.update { it.copy(feedbackMessageResId = R.string.msg_request_reported) }
+    }
+
+    fun onBottomNavClick(routeKey: String) {
+        _uiState.update { it.copy(selectedTabRoute = routeKey) }
+    }
+
+    fun consumeScheduleNavigation() {
+        _uiState.update { it.copy(navigateToScheduleRequestId = null) }
+    }
+}
+
+private fun defaultReceiverRequest(): ReceiverRequestUiModel = ReceiverRequestUiModel(
+    requestId = 1,
+    senderName = "Layan Alharbi",
+    badgeText = "University Student",
+    majorAndRating = "Computer Science • ★ 4.9",
+    teachesSkill = "She teaches: Logo Design",
+    youTeachSkill = "You teach: PowerPoint",
+    message = "“I’d love to exchange these skills this week!”",
+    availability = "Sun–Tue • 4:00–8:00 PM",
+    status = "PENDING"
+)
 
 @Composable
 fun ExchangeRequestReceiverScreen(
     modifier: Modifier = Modifier,
-    requestData: ReceiverRequestUiModel = ReceiverRequestUiModel(
-        senderName = "Layan Alharbi",
-        badgeText = "University Student",
-        majorAndRating = "Computer Science • ★ 4.9",
-        teachesSkill = "She teaches: Logo Design",
-        youTeachSkill = "You teach: PowerPoint",
-        message = "“I’d love to exchange these skills this week!”",
-        availability = "Sun–Tue • 4:00–8:00 PM"
-    ),
+    viewModel: ExchangeRequestReceiverViewModel = viewModel(),
     onBackClick: () -> Unit = {},
-    onAcceptExchangeClick: () -> Unit = {},
-    onConfirmDeclineClick: () -> Unit = {},
-    onReportRequestClick: () -> Unit = {},
+    onNavigateToSchedule: (requestId: Int) -> Unit = {},
     onBottomNavClick: (routeName: String) -> Unit = {}
 ) {
-    var showDeclineConfirm by remember { mutableStateOf(true) }
-    var selectedTab by remember { mutableStateOf(ReceiverBottomTab.REQUESTS) }
+    val uiState by viewModel.uiState.collectAsState()
 
-    val screenBackground = Color(0xFFFFFDF8)
-    val surfaceWhite = Color(0xFFFFFFFF)
-    val cardLavender = Color(0xFFF3EDF7)
-    val backButtonBg = Color(0xFFF3EDF7)
-    val borderColor = Color(0xFFE7E0EC)
-    val primaryPurple = Color(0xFF671AB6)
-    val acceptGreen = Color(0xFF065F46)
-    val declineRed = Color(0xFFB91C1C)
-    val mintBadgeBg = Color(0xFFD1FAE5)
-    val mintBadgeText = Color(0xFF065F46)
-    val textDark = Color(0xFF1D1B20)
-    val textMuted = Color(0xFF6E6A73)
+    LaunchedEffect(uiState.navigateToScheduleRequestId) {
+        val targetId = uiState.navigateToScheduleRequestId
+        if (targetId != null) {
+            viewModel.consumeScheduleNavigation()
+            onNavigateToSchedule(targetId)
+        }
+    }
+
+    ExchangeRequestReceiverContent(
+        uiState = uiState,
+        onBackClick = onBackClick,
+        onAcceptExchangeClick = viewModel::onAcceptExchangeClick,
+        onDeclineClick = viewModel::onDeclineClick,
+        onCancelDeclineClick = viewModel::onCancelDeclineClick,
+        onConfirmDeclineClick = viewModel::onConfirmDeclineClick,
+        onReportRequestClick = viewModel::onReportRequestClick,
+        onBottomNavClick = { route ->
+            viewModel.onBottomNavClick(route)
+            onBottomNavClick(route)
+        },
+        modifier = modifier
+    )
+}
+
+@Composable
+fun ExchangeRequestReceiverContent(
+    uiState: ReceiverRequestUiState,
+    onBackClick: () -> Unit,
+    onAcceptExchangeClick: () -> Unit,
+    onDeclineClick: () -> Unit,
+    onCancelDeclineClick: () -> Unit,
+    onConfirmDeclineClick: () -> Unit,
+    onReportRequestClick: () -> Unit,
+    onBottomNavClick: (routeName: String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val requestData = uiState.requestData
+    val colorScheme = MaterialTheme.colorScheme
+    val scrollState = rememberScrollState()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = screenBackground,
+        containerColor = colorScheme.background,
         bottomBar = {
             NavigationBar(
-                containerColor = surfaceWhite,
+                containerColor = colorScheme.surface,
                 tonalElevation = 0.dp
             ) {
                 ReceiverBottomTab.entries.forEach { tab ->
-                    val isSelected = selectedTab == tab
+                    val isSelected = uiState.selectedTabRoute == tab.routeKey
                     NavigationBarItem(
                         selected = isSelected,
-                        onClick = {
-                            selectedTab = tab
-                            onBottomNavClick(tab.name.lowercase())
-                        },
+                        onClick = { onBottomNavClick(tab.routeKey) },
                         icon = {
                             Icon(
                                 imageVector = tab.icon,
-                                contentDescription = tab.label,
+                                contentDescription = stringResource(tab.labelResId),
                                 modifier = Modifier.size(22.dp)
                             )
                         },
                         label = {
                             Text(
-                                text = tab.label,
-                                fontSize = 11.sp,
+                                text = stringResource(tab.labelResId),
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1
                             )
                         },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = primaryPurple,
-                            selectedTextColor = primaryPurple,
-                            indicatorColor = cardLavender,
-                            unselectedIconColor = textMuted,
-                            unselectedTextColor = textMuted
+                            selectedIconColor = colorScheme.primary,
+                            selectedTextColor = colorScheme.primary,
+                            indicatorColor = CardLavender,
+                            unselectedIconColor = colorScheme.onSurfaceVariant,
+                            unselectedTextColor = colorScheme.onSurfaceVariant
                         )
                     )
                 }
@@ -152,10 +265,9 @@ fun ExchangeRequestReceiverScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
-            // Top bar: Back button + Brand title
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -164,13 +276,13 @@ fun ExchangeRequestReceiverScreen(
                     onClick = onBackClick,
                     modifier = Modifier.size(44.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = backButtonBg
+                    color = CardLavender
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = primaryPurple
+                            contentDescription = stringResource(R.string.cd_navigate_back),
+                            tint = colorScheme.primary
                         )
                     }
                 }
@@ -178,42 +290,37 @@ fun ExchangeRequestReceiverScreen(
                 Spacer(modifier = Modifier.width(14.dp))
 
                 Text(
-                    text = "Maharti",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
-                    ),
-                    color = primaryPurple
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.primary
                 )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Screen Title & Subtitle
             Text(
-                text = "New exchange request",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 26.sp
-                ),
-                color = textDark
+                text = stringResource(R.string.receiver_request_title),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.onBackground
             )
 
             Spacer(modifier = Modifier.height(4.dp))
 
+            val senderFirstName = requestData.senderName.substringBefore(" ")
             Text(
-                text = "${requestData.senderName.substringBefore(" ")} wants to swap skills with you.",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                color = textMuted
+                text = stringResource(R.string.receiver_request_subtitle, senderFirstName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Sender & Skill Exchange Card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                color = cardLavender
+                color = CardLavender
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -222,21 +329,21 @@ fun ExchangeRequestReceiverScreen(
                     ) {
                         Text(
                             text = requestData.senderName,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = textDark
+                            color = colorScheme.onSurface
                         )
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = textDark,
-                            modifier = Modifier.size(15.dp)
+                            contentDescription = stringResource(R.string.cd_verified_student),
+                            tint = colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = requestData.badgeText,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = textDark
+                            color = colorScheme.onSurface
                         )
                     }
 
@@ -248,19 +355,19 @@ fun ExchangeRequestReceiverScreen(
                     ) {
                         Text(
                             text = requestData.majorAndRating.substringBefore("★").trimEnd(' ', '•'),
-                            fontSize = 12.sp,
-                            color = textMuted
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant
                         )
                         Icon(
                             imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = textMuted,
-                            modifier = Modifier.size(13.dp)
+                            contentDescription = stringResource(R.string.cd_rating_star),
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = requestData.majorAndRating.substringAfter("★", "").trim(),
-                            fontSize = 12.sp,
-                            color = textMuted
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -273,28 +380,28 @@ fun ExchangeRequestReceiverScreen(
                     ) {
                         Text(
                             text = requestData.teachesSkill,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = primaryPurple,
+                            color = colorScheme.primary,
                             maxLines = 1
                         )
 
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.CompareArrows,
-                            contentDescription = null,
-                            tint = primaryPurple,
+                            contentDescription = stringResource(R.string.cd_skill_exchange_arrows),
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = mintBadgeBg
+                            color = Mint
                         ) {
                             Text(
                                 text = requestData.youTeachSkill,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = mintBadgeText,
+                                color = colorScheme.onTertiaryContainer,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
@@ -305,41 +412,39 @@ fun ExchangeRequestReceiverScreen(
 
                     Text(
                         text = requestData.message,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontStyle = FontStyle.Italic,
-                        color = textMuted
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Availability Card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                color = surfaceWhite,
+                color = colorScheme.surface,
                 shadowElevation = 1.dp
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Availability",
+                        text = stringResource(R.string.label_availability),
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = textDark
+                        color = colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = requestData.availability,
-                        fontSize = 13.sp,
-                        color = textMuted
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Accept Exchange Button
             Button(
                 onClick = onAcceptExchangeClick,
                 modifier = Modifier
@@ -347,69 +452,75 @@ fun ExchangeRequestReceiverScreen(
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = acceptGreen,
-                    contentColor = Color.White
+                    containerColor = colorScheme.tertiary,
+                    contentColor = colorScheme.onTertiary
                 ),
                 contentPadding = PaddingValues(horizontal = 16.dp)
             ) {
                 Text(
-                    text = "Accept Exchange",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
+                    text = stringResource(R.string.btn_accept_exchange),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Decline Button
             Button(
-                onClick = { showDeclineConfirm = true },
+                onClick = onDeclineClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = declineRed,
-                    contentColor = Color.White
+                    containerColor = Red,
+                    contentColor = colorScheme.onPrimary
                 ),
                 contentPadding = PaddingValues(horizontal = 16.dp)
             ) {
                 Text(
-                    text = "Decline",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
+                    text = stringResource(R.string.btn_decline),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Report Link
             Text(
-                text = "Report this request",
-                fontSize = 13.sp,
+                text = stringResource(R.string.action_report_request),
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                color = declineRed,
+                color = Red,
                 modifier = Modifier
                     .padding(vertical = 4.dp)
-                    .clickable { onReportRequestClick() }
+                    .clickable(onClick = onReportRequestClick)
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            if (uiState.feedbackMessageResId != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(uiState.feedbackMessageResId),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.primary
+                )
+            }
 
-            // Inline Decline Confirmation Box
-            if (showDeclineConfirm) {
+            if (uiState.showDeclineConfirm) {
+                Spacer(modifier = Modifier.height(12.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFFAF7FC),
+                    color = CardLavender,
                     shadowElevation = 1.dp
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Decline this exchange request?",
+                            text = stringResource(R.string.confirm_decline_title),
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = textDark
+                            color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -417,31 +528,30 @@ fun ExchangeRequestReceiverScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Cancel",
-                                fontSize = 13.sp,
+                                text = stringResource(R.string.action_cancel),
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
-                                color = declineRed,
-                                modifier = Modifier.clickable { showDeclineConfirm = false }
+                                color = Red,
+                                modifier = Modifier.clickable(onClick = onCancelDeclineClick)
                             )
                             Text(
                                 text = "•",
-                                fontSize = 13.sp,
-                                color = declineRed
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Red
                             )
                             Text(
-                                text = "Yes, decline",
-                                fontSize = 13.sp,
+                                text = stringResource(R.string.action_yes_decline),
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = declineRed,
-                                modifier = Modifier.clickable {
-                                    showDeclineConfirm = false
-                                    onConfirmDeclineClick()
-                                }
+                                color = Red,
+                                modifier = Modifier.clickable(onClick = onConfirmDeclineClick)
                             )
                         }
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
@@ -449,5 +559,16 @@ fun ExchangeRequestReceiverScreen(
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun ExchangeRequestReceiverScreenPreview() {
-    ExchangeRequestReceiverScreen()
+    MahartiTheme {
+        ExchangeRequestReceiverContent(
+            uiState = ReceiverRequestUiState(showDeclineConfirm = false),
+            onBackClick = {},
+            onAcceptExchangeClick = {},
+            onDeclineClick = {},
+            onCancelDeclineClick = {},
+            onConfirmDeclineClick = {},
+            onReportRequestClick = {},
+            onBottomNavClick = {}
+        )
+    }
 }
