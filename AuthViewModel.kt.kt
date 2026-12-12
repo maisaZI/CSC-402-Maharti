@@ -15,7 +15,9 @@ data class AuthUiState(
     val isLoading: Boolean = false,
     val message: String = "",
     val isLoggedIn: Boolean = false,
-    val currentUser: UserEntity? = null
+    val currentUser: UserEntity? = null,
+    val isEmailError: Boolean = false,
+    val isPasswordError: Boolean = false
 )
 
 class AuthViewModel(
@@ -56,7 +58,7 @@ class AuthViewModel(
                     return@launch
                 }
 
-                if (!isValidUniversityEmail(email)) {
+                if (!isValidUniversityEmail(email.trim())) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -76,7 +78,7 @@ class AuthViewModel(
                     return@launch
                 }
 
-                val existingUser = repository.getByEmail(email)
+                val existingUser = repository.getByEmail(email.trim())
                 if (existingUser != null) {
                     _uiState.update {
                         it.copy(
@@ -89,7 +91,7 @@ class AuthViewModel(
 
                 val user = UserEntity(
                     fullName = fullName,
-                    email = email,
+                    email = email.trim(),
                     passwordHash = PasswordHasher.hash(password),
                     major = major,
                     isVerified = false,
@@ -119,20 +121,50 @@ class AuthViewModel(
     fun login(email: String, password: String) {
         viewModelScope.launch {
             try {
-                if (email.isBlank() || password.isBlank()) {
+                val trimmedEmail = email.trim()
+
+                if (email.isBlank() && password.isBlank()) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isEmailError = true,
+                            isPasswordError = true,
                             message = "Please enter email and password"
                         )
                     }
                     return@launch
                 }
 
-                if (!isValidUniversityEmail(email)) {
+                if (email.isBlank()) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isEmailError = true,
+                            isPasswordError = false,
+                            message = "Please enter your university email"
+                        )
+                    }
+                    return@launch
+                }
+
+                if (password.isBlank()) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isEmailError = false,
+                            isPasswordError = true,
+                            message = "Please enter your password"
+                        )
+                    }
+                    return@launch
+                }
+
+                if (!isValidUniversityEmail(trimmedEmail)) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isEmailError = true,
+                            isPasswordError = false,
                             message = "Invalid university email"
                         )
                     }
@@ -142,11 +174,13 @@ class AuthViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = true,
+                        isEmailError = false,
+                        isPasswordError = false,
                         message = "Logging in..."
                     )
                 }
 
-                val user = repository.getByEmail(email)
+                val user = repository.getByEmail(trimmedEmail)
                 val inputHash = PasswordHasher.hash(password)
 
                 if (user != null && user.passwordHash == inputHash) {
@@ -154,6 +188,8 @@ class AuthViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isEmailError = false,
+                                isPasswordError = false,
                                 message = "Account is not verified. Please verify your email."
                             )
                         }
@@ -161,6 +197,8 @@ class AuthViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isEmailError = false,
+                                isPasswordError = false,
                                 isLoggedIn = true,
                                 currentUser = user,
                                 message = "Login successful!"
@@ -171,6 +209,8 @@ class AuthViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isEmailError = true,
+                            isPasswordError = true,
                             message = "Incorrect email or password"
                         )
                     }
@@ -187,9 +227,25 @@ class AuthViewModel(
         }
     }
 
+    fun clearEmailError() {
+        _uiState.update {
+            it.copy(isEmailError = false)
+        }
+    }
+
+    fun clearPasswordError() {
+        _uiState.update {
+            it.copy(isPasswordError = false)
+        }
+    }
+
     fun resetMessage() {
         _uiState.update {
-            it.copy(message = "")
+            it.copy(
+                message = "",
+                isEmailError = false,
+                isPasswordError = false
+            )
         }
     }
 
