@@ -16,7 +16,9 @@ data class LoginUiState(
     val isSuccess: Boolean = false,
     val emailError: String? = null,
     val passwordError: String? = null,
-    val message: String = "Ready to login"
+    val message: String = "Ready to login",
+    val isEmailError: Boolean = false,
+    val isPasswordError: Boolean = false,
 )
 
 class LoginViewModel : ViewModel() {
@@ -28,7 +30,8 @@ class LoginViewModel : ViewModel() {
         _uiState.update {
             it.copy(
                 email = email,
-                emailError = null
+                emailError = null,
+                isEmailError = false
             )
         }
     }
@@ -37,26 +40,47 @@ class LoginViewModel : ViewModel() {
         _uiState.update {
             it.copy(
                 password = password,
-                passwordError = null
+                passwordError = null,
+                isPasswordError = false
             )
         }
     }
+    fun clearEmailError() {
+        _uiState.update { it.copy(isEmailError = false) }
+    }
 
+    fun clearPasswordError() {
+        _uiState.update { it.copy(isPasswordError = false) }
+    }
     fun login(onSuccess: () -> Unit) {
         val currentState = _uiState.value
+         val trimmedEmail = currentState.email.trim()
 
-        val emailValid = currentState.email.endsWith(".edu", ignoreCase = true) ||
-                currentState.email.endsWith(".edu.sa", ignoreCase = true) ||
-                currentState.email.contains("@")
+        val emailValid = trimmedEmail.endsWith(".edu", ignoreCase = true) || // <-- بدّلي currentState.email إلى trimmedEmail
+                trimmedEmail.endsWith(".edu.sa", ignoreCase = true)
 
         val passwordValid = currentState.password.isNotBlank()
 
-        if (!emailValid || !passwordValid) {
+        if (trimmedEmail.isBlank() || !passwordValid) {
             _uiState.update {
                 it.copy(
-                    emailError = if (!emailValid) "Must use a valid university email" else null,
-                    passwordError = if (!passwordValid) "Password is required" else null,
-                    message = "Please check your information"
+                    isLoading = false,
+                    emailError = if (trimmedEmail.isBlank()) "Please enter your university email" else null,
+                    passwordError = if (!passwordValid) "Please enter your password" else null,
+                    isEmailError = trimmedEmail.isBlank(),
+                    isPasswordError = !passwordValid,
+                    message = "Please enter email and password"
+                )
+            }
+            return
+        }
+        if (!emailValid) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    emailError = "Use a valid university email (@iau.edu.sa)",
+                    isEmailError = true,
+                    message = "Use a valid university email (@iau.edu.sa)"
                 )
             }
             return
@@ -66,6 +90,10 @@ class LoginViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     isLoading = true,
+                    emailError = null,
+                    passwordError = null,
+                    isEmailError = false,
+                    isPasswordError = false,
                     message = "Logging in..."
                 )
             }

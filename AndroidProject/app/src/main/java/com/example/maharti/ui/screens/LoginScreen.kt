@@ -25,7 +25,8 @@ fun LoginScreen(
     onLoginSuccess: () -> Unit,
     onForgotPasswordClick: () -> Unit = {},
     onSignUpClick: () -> Unit = {},
-    viewModel: LoginViewModel = remember { LoginViewModel() }
+    viewModel: LoginViewModel = remember { LoginViewModel()
+    }
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var passwordVisible by remember { mutableStateOf(false) }
@@ -174,7 +175,7 @@ private fun LoginFormFields(
             onValueChange = onEmailChange,
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("Enter your university email") },
-            isError = uiState.emailError != null,
+            isError = uiState.emailError != null || uiState.isEmailError,
             supportingText = {
                 uiState.emailError?.let {
                     Text(text = it, color = Red, fontSize = 12.sp)
@@ -185,7 +186,9 @@ private fun LoginFormFields(
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Purple,
-                unfocusedBorderColor = LightPurple
+                unfocusedBorderColor = LightPurple,
+                errorBorderColor = Red,
+                errorCursorColor = Red
             )
         )
 
@@ -205,7 +208,7 @@ private fun LoginFormFields(
             onValueChange = onPasswordChange,
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("Enter your password") },
-            isError = uiState.passwordError != null,
+            isError = uiState.passwordError != null || uiState.isPasswordError,
             supportingText = {
                 uiState.passwordError?.let {
                     Text(text = it, color = Red, fontSize = 12.sp)
@@ -225,7 +228,9 @@ private fun LoginFormFields(
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Purple,
-                unfocusedBorderColor = LightPurple
+                unfocusedBorderColor = LightPurple,
+                errorBorderColor = Red,
+                errorCursorColor = Red
             )
         )
 
@@ -234,6 +239,14 @@ private fun LoginFormFields(
             modifier = Modifier.align(Alignment.End)
         ) {
             Text(text = "Forgot Password?", color = Purple)
+        }
+        if (uiState.message.isNotBlank() && uiState.message != "Ready to login") {
+            Text(
+                text = uiState.message,
+                color = if (uiState.isSuccess) Purple else Red,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
         }
 
         Row(
