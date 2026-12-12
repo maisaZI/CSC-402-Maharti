@@ -1,7 +1,13 @@
 package com.example.maharti.navigation
 
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import com.example.maharti.viewmodel.FiltersUiState
+import com.example.maharti.viewmodel.FiltersViewModel
+import com.example.maharti.viewmodel.ForgotPasswordViewModel
+import com.example.maharti.viewmodel.SearchViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,6 +39,11 @@ fun MahartiNavGraph(
     currentUserId: Long = MahartiDemoAccount.USER_ID
 ) {
 
+    val searchViewModel: SearchViewModel = viewModel(key = "search-$currentUserId") {
+        SearchViewModel(repository, currentUserId)
+    }
+    val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
+
     var exchangeStatus by remember { mutableStateOf(ExchangeStatus.IDLE) }
     var exchangeRequest by remember { mutableStateOf<ExchangeRequest?>(null) }
 
@@ -63,7 +74,12 @@ fun MahartiNavGraph(
         }
 
         composable(Routes.FORGOT_PASSWORD) {
+            val model: ForgotPasswordViewModel = viewModel { ForgotPasswordViewModel(repository) }
+            val state by model.uiState.collectAsStateWithLifecycle()
             ForgotPasswordScreen(
+                state = state,
+                onEmailChanged = model::onEmailChanged,
+                onRequestReset = model::requestReset,
                 onBackToLogin = { navController.popBackStack() }
             )
         }
@@ -99,15 +115,36 @@ fun MahartiNavGraph(
 
         composable(Routes.SEARCH) {
             SearchScreen(
+                state = searchState,
+                onQueryChanged = searchViewModel::onQueryChanged,
+                onCategoryChanged = searchViewModel::onCategoryChanged,
+                onToggleMatchesOnly = searchViewModel::onToggleMatchesOnly,
+                onClearFilters = searchViewModel::clearFilters,
                 onOpenFilters = { navController.navigate(Routes.FILTERS) },
                 onOpenStudent = { studentId -> navController.navigate(Routes.receiverProfile(studentId)) }
             )
         }
 
         composable(Routes.FILTERS) {
+            val model: FiltersViewModel = viewModel {
+                FiltersViewModel(
+                    FiltersUiState(searchState.category, searchState.matchesOnly, searchState.rating, searchState.sort)
+                )
+            }
+            val state by model.uiState.collectAsStateWithLifecycle()
             FiltersScreen(
+                state = state,
+                categories = searchState.categories,
+                onCategoryChanged = model::setCategory,
+                onMatchesOnlyChanged = model::setMatchesOnly,
+                onRatingChanged = model::setRating,
+                onSortChanged = model::setSort,
+                onReset = model::resetFilters,
                 onBack = { navController.popBackStack() },
-                onApply = { _, _, _, _ -> navController.popBackStack() }
+                onApply = { category, matchesOnly, rating, sort ->
+                    searchViewModel.updateFilters(category, matchesOnly, rating, sort)
+                    navController.popBackStack()
+                }
             )
         }
 

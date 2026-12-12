@@ -49,7 +49,24 @@ data class BuildProfileSnapshot(
     val selectedSkills: List<ProfileSkillSelection>
 )
 
+data class SearchStudent(
+    val id: Long,
+    val name: String,
+    val major: String,
+    val skills: List<ProfileSkillSelection>,
+    val rating: Double?
+)
+
+data class SearchSnapshot(
+    val categories: List<CategoryOption>,
+    val offeredSkillIds: Set<Long>,
+    val students: List<SearchStudent>
+)
+
 interface MahartiRepository {
+    fun observeSearch(userId: Long): Flow<SearchSnapshot>
+    suspend fun requestPasswordReset(email: String)
+
     fun observeHome(userId: Long): Flow<HomeSnapshot>
     fun observeBuildProfile(userId: Long): Flow<BuildProfileSnapshot>
     suspend fun saveProfile(userId: Long, skills: List<ProfileSkillSelection>)

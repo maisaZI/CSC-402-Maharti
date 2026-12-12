@@ -1,6 +1,11 @@
 package com.example.maharti.data.repository
 
 import androidx.room.withTransaction
+import com.example.maharti.data.local.PasswordResetEntity
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import com.example.maharti.data.local.AvailabilityEntity
 import com.example.maharti.data.local.AvailabilityDao
 import com.example.maharti.data.local.CategoryDao
@@ -39,6 +44,54 @@ class RoomMahartiRepository(
     private val sessionSchedulingDao: SessionSchedulingDao = database.sessionSchedulingDao(),
     private val ratingDao: RatingDao = database.ratingDao()
 ) : MahartiRepository {
+
+    override fun observeSearch(userId: Long): Flow<SearchSnapshot> = combine(
+        categoryDao.observeAll(),
+        userDao.observeAll(),
+        userSkillDao.observeAllWithSkills(),
+        ratingDao.observeSummaries()
+    ) { categories, users, skills, ratings ->
+        val skillsByUser = skills.groupBy { it.userId }
+        val ratingsByUser = ratings.associateBy { it.userId }
+        SearchSnapshot(
+            categories = categories.map { CategoryOption(it.categoryID, it.categoryName) },
+            offeredSkillIds = skillsByUser[userId].orEmpty()
+                .filter { it.skillType == SkillType.TEACH }
+                .mapTo(mutableSetOf()) { it.skillId },
+            students = users.filter { it.userID != userId }.map { user ->
+                SearchStudent(
+                    id = user.userID,
+                    name = user.fullName,
+                    major = user.major,
+                    skills = skillsByUser[user.userID].orEmpty().map {
+                        ProfileSkillSelection(it.skillId, it.skillName, it.categoryId, it.skillType)
+                    },
+                    rating = ratingsByUser[user.userID]?.averageRating
+                )
+            }
+        )
+    }
+
+    override suspend fun requestPasswordReset(email: String) {
+        database.withTransaction {
+            val user = userDao.getByEmail(email.trim().lowercase(Locale.ROOT))
+                ?: return@withTransaction
+            val now = System.currentTimeMillis()
+            val resetDao = database.passwordResetDao()
+            if (resetDao.getByUser(user.userID).any { it.usedAt == null && it.expiresAt > now }) {
+                return@withTransaction
+            }
+            val randomBytes = ByteArray(32).also(SecureRandom()::nextBytes)
+            val hash = MessageDigest.getInstance("SHA-256").digest(randomBytes)
+            resetDao.insert(
+                PasswordResetEntity(
+                    userID = user.userID,
+                    tokenHash = android.util.Base64.encodeToString(hash, android.util.Base64.NO_WRAP),
+                    expiresAt = now + TimeUnit.MINUTES.toMillis(15)
+                )
+            )
+        }
+    }
 
     override fun observeHome(userId: Long): Flow<HomeSnapshot> = combine(
         userDao.observeById(userId),
