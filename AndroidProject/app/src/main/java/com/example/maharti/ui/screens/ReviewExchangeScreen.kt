@@ -262,7 +262,7 @@ private fun ReviewExchangeContent(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
                 value = form.comment,
-                onValueChange = onCommentChanged,
+                onValueChange = { onCommentChanged(it.take(ReviewExchangeViewModel.MAX_COMMENT_LENGTH)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 120.dp),
