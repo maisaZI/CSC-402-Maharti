@@ -11,6 +11,7 @@
     <string name="exchange_request_sent">✓ Request sent — awaiting acceptance</string>
     <string name="exchange_accepted">✓ Accepted — choose an available slot</string>
     <string name="exchange_schedule_session">Schedule session</string>
+    <string name="exchange_declined">Your request was declined. You can send a new request.</string>
     <string name="exchange_send_failed">Could not send request. Please try again.</string>
 
     <!-- Session Scheduling screen -->
