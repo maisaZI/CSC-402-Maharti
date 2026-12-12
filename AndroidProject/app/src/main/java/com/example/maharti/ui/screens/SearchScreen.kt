@@ -3,6 +3,8 @@ package com.example.maharti.ui.screens
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,16 +16,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.maharti.data.repository.SearchStudent
 import com.example.maharti.ui.theme.*
+import com.example.maharti.viewmodel.SearchUiState
 
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 
 @Composable
-fun SearchScreen(onOpenFilters: () -> Unit = {}, onOpenStudent: (String) -> Unit = {}, onClearFilters: () -> Unit = {}) {
-    var query by remember { mutableStateOf("UI Design") }
-    var category by remember { mutableStateOf("All") }
-    var matchesOnly by remember { mutableStateOf(false) }
+fun SearchScreen(
+    state: SearchUiState,
+    categories: List<String>,
+    students: List<SearchStudent>?,
+    onQueryChanged: (String) -> Unit,
+    onCategoryChanged: (String) -> Unit,
+    onToggleMatchesOnly: () -> Unit,
+    onOpenFilters: () -> Unit,
+    onOpenStudent: (String) -> Unit,
+    onClearFilters: () -> Unit
+) {
     Column(Modifier.fillMaxSize().background(Cream).padding(horizontal = 24.dp)) {
         Spacer(Modifier.height(32.dp))
         Text("Find your skill match", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = DarkText)
@@ -40,13 +49,13 @@ fun SearchScreen(onOpenFilters: () -> Unit = {}, onOpenStudent: (String) -> Unit
             verticalAlignment = Alignment.CenterVertically
         ) {
             androidx.compose.foundation.text.BasicTextField(
-                value = query, onValueChange = { query = it },
+                value = state.query, onValueChange = onQueryChanged,
                 singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = DarkText, fontSize = 15.sp),
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
                     Box {
-                        if (query.isEmpty()) Text("Search for a skill", color = Gray, fontSize = 15.sp)
+                        if (state.query.isEmpty()) Text("Search for a skill", color = Gray, fontSize = 15.sp)
                         inner()
                     }
                 }
@@ -58,22 +67,53 @@ fun SearchScreen(onOpenFilters: () -> Unit = {}, onOpenStudent: (String) -> Unit
             }
         }
         Spacer(Modifier.height(18.dp))
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("All", "Design", "Coding", "Languages").forEach { item ->
-                Surface(onClick = { category = item }, shape = RoundedCornerShape(22.dp),
-                    color = if (category == item) Purple else LightPurple) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            (listOf("All") + categories).forEach { item ->
+                Surface(onClick = { onCategoryChanged(item) }, shape = RoundedCornerShape(22.dp),
+                    color = if (state.category == item) Purple else LightPurple) {
                     Text(item, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                        color = if (category == item) Color.White else Purple,
+                        color = if (state.category == item) Color.White else Purple,
                         fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
-        Surface(onClick = { matchesOnly = !matchesOnly }, shape = RoundedCornerShape(20.dp),
+        Surface(onClick = onToggleMatchesOnly, shape = RoundedCornerShape(20.dp),
             color = Color(0xFFFFF4D7)) {
-            Text("✨ Matches for me", modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            Text("✨ Matches for me" + if (state.matchesOnly) " (Active)" else "", modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                 color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        }
+        if (students == null) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Purple)
+            }
+            return@Column
+        }
+        if (students.isNotEmpty()) {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(students, key = { it.id }) { student ->
+                    Surface(
+                        onClick = { onOpenStudent(student.id.toString()) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White
+                    ) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(student.name, color = DarkText, fontWeight = FontWeight.SemiBold)
+                            Text(student.taughtSkills.joinToString { it.name }, color = Gray)
+                            student.rating?.let { Text("★ $it", color = Purple) }
+                        }
+                    }
+                }
+            }
+            return@Column
         }
         Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
@@ -92,7 +132,7 @@ fun SearchScreen(onOpenFilters: () -> Unit = {}, onOpenStudent: (String) -> Unit
             Text("Try another skill or clear your filters to see\nmore matches.", fontSize = 14.sp,
                 color = Gray, textAlign = TextAlign.Center, lineHeight = 20.sp)
             Spacer(Modifier.height(20.dp))
-            Button(onClick = { query = ""; category = "All"; matchesOnly = false; onClearFilters() },
+            Button(onClick = onClearFilters,
                 shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple)) {
                 Text("Clear filters", modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
             }

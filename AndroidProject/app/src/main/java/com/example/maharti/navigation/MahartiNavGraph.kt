@@ -1,6 +1,8 @@
 package com.example.maharti.navigation
 
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -11,6 +13,10 @@ import com.example.maharti.data.ExchangeStatus
 import com.example.maharti.data.sampleExchanges
 import com.example.maharti.data.repository.MahartiDemoAccount
 import com.example.maharti.data.repository.MahartiRepository
+import com.example.maharti.data.repository.SearchSnapshot
+import com.example.maharti.viewmodel.FiltersViewModel
+import com.example.maharti.viewmodel.ForgotPasswordViewModel
+import com.example.maharti.viewmodel.SearchViewModel
 import com.example.maharti.ui.screens.BuildProfileRoute
 import com.example.maharti.ui.screens.ExchangeRequestReceiverScreen
 import com.example.maharti.ui.screens.FiltersScreen
@@ -63,7 +69,12 @@ fun MahartiNavGraph(
         }
 
         composable(Routes.FORGOT_PASSWORD) {
+            val passwordModel: ForgotPasswordViewModel = viewModel()
+            val state by passwordModel.uiState.collectAsStateWithLifecycle()
             ForgotPasswordScreen(
+                state = state,
+                onEmailChanged = passwordModel::onEmailChanged,
+                onRequestReset = passwordModel::requestReset,
                 onBackToLogin = { navController.popBackStack() }
             )
         }
@@ -98,16 +109,50 @@ fun MahartiNavGraph(
         }
 
         composable(Routes.SEARCH) {
+            val searchModel: SearchViewModel = viewModel()
+            val state by searchModel.uiState.collectAsStateWithLifecycle()
+            val searchFlow = remember(repository, currentUserId) { repository.observeSearch(currentUserId) }
+            val snapshot: SearchSnapshot? by searchFlow.collectAsStateWithLifecycle(initialValue = null)
+
             SearchScreen(
+                state = state,
+                categories = snapshot?.categories.orEmpty().map { it.name },
+                students = snapshot?.let { searchModel.results(it, state) },
+                onQueryChanged = searchModel::onQueryChanged,
+                onCategoryChanged = searchModel::onCategoryChanged,
+                onToggleMatchesOnly = searchModel::onToggleMatchesOnly,
                 onOpenFilters = { navController.navigate(Routes.FILTERS) },
-                onOpenStudent = { studentId -> navController.navigate(Routes.receiverProfile(studentId)) }
+                onOpenStudent = { studentId -> navController.navigate(Routes.receiverProfile(studentId)) },
+                onClearFilters = searchModel::clearFilters
             )
         }
 
-        composable(Routes.FILTERS) {
+        composable(Routes.FILTERS) { filtersEntry ->
+            val searchEntry = remember(filtersEntry) { navController.getBackStackEntry(Routes.SEARCH) }
+            val searchModel: SearchViewModel = viewModel(viewModelStoreOwner = searchEntry)
+            val filtersModel: FiltersViewModel = viewModel()
+            val searchFlow = remember(repository, currentUserId) { repository.observeSearch(currentUserId) }
+            val snapshot: SearchSnapshot? by searchFlow.collectAsStateWithLifecycle(initialValue = null)
+            val state by filtersModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(filtersModel) {
+                val current = searchModel.uiState.value
+                filtersModel.loadInitial(current.category, current.matchesOnly, current.rating, current.sort)
+            }
+
             FiltersScreen(
+                state = state,
+                categories = snapshot?.categories.orEmpty().map { it.name },
+                onCategoryChanged = filtersModel::setCategory,
+                onMatchesOnlyChanged = filtersModel::setMatchesOnly,
+                onRatingChanged = filtersModel::setRating,
+                onSortChanged = filtersModel::setSort,
+                onReset = filtersModel::resetFilters,
                 onBack = { navController.popBackStack() },
-                onApply = { _, _, _, _ -> navController.popBackStack() }
+                onApply = { category, matchesOnly, rating, sort ->
+                    searchModel.updateFilters(category, matchesOnly, rating, sort)
+                    navController.popBackStack()
+                }
             )
         }
 
