@@ -99,6 +99,38 @@ class RoomMahartiRepository(
         )
     }
 
+    override fun observeSearch(userId: Long): Flow<SearchSnapshot> = combine(
+        categoryDao.observeAll(),
+        userDao.observeAll(),
+        userSkillDao.observeAllWithSkills(),
+        ratingDao.observeSummaries()
+    ) { categories, users, skills, ratings ->
+        val skillsByUser = skills.groupBy { it.userId }
+        val ratingsByUser = ratings.associateBy { it.userId }
+        val ownSkills = skillsByUser[userId].orEmpty()
+        val offered = ownSkills.filter { it.skillType == SkillType.TEACH }.map { it.skillId }.toSet()
+        val wanted = ownSkills.filter { it.skillType == SkillType.LEARN }.map { it.skillId }.toSet()
+
+        val students = users.filter { it.userID != userId }.map { user ->
+            val studentSkills = skillsByUser[user.userID].orEmpty()
+            val taught = studentSkills.filter { it.skillType == SkillType.TEACH }
+            val wantsOfferedSkill = studentSkills.any {
+                it.skillType == SkillType.LEARN && it.skillId in offered
+            }
+            SearchStudent(
+                id = user.userID,
+                name = user.fullName,
+                taughtSkills = taught.map {
+                    SkillOption(it.skillId, it.skillName, it.categoryId, it.categoryName)
+                },
+                rating = ratingsByUser[user.userID]?.averageRating,
+                wantsOfferedSkill = wantsOfferedSkill,
+                matchCount = listOf(wantsOfferedSkill, taught.any { it.skillId in wanted }).count { it }
+            )
+        }
+        SearchSnapshot(categories.map { CategoryOption(it.categoryID, it.categoryName) }, students)
+    }
+
     override fun observeBuildProfile(userId: Long): Flow<BuildProfileSnapshot> = combine(
         categoryDao.observeAll(),
         skillDao.observeCatalog(),
