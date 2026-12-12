@@ -66,13 +66,16 @@ fun MahartiExchangeFlow(
         composable("schedule") {
             val active = request
             if (active != null && (status == ExchangeStatus.ACCEPTED || confirmed)) {
-                SessionSchedulingScreen(active, availableDates, availableTimes, confirmed, confirming, bookingFailed,
+                SessionSchedulingScreen(
+                    active, "Student", availableDates,
                     onBack = { nav.popBackStack() },
                     onConfirm = { choice ->
                         if (!confirming && status == ExchangeStatus.ACCEPTED) {
                             confirming = true
                             bookingFailed = false
-                            onConfirm(active, choice) { success -> confirming = false; confirmed = success; bookingFailed = !success }
+                            onConfirm(active, choice) { success ->
+                                confirming = false; confirmed = success; bookingFailed = !success
+                            }
                         }
                     },
                     onAnother = {
@@ -81,7 +84,12 @@ fun MahartiExchangeFlow(
                         bookingFailed = false
                         onReset()
                         nav.popBackStack("exchange", false)
-                    })
+                    },
+                    times = emptyList(),
+                    confirmed = confirmed,
+                    confirming = confirming,
+                    bookingFailed = bookingFailed
+                )
             }
         }
     }

@@ -1,59 +1,94 @@
 package com.example.maharti.ui.screens
+
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import com.example.maharti.ui.theme.Cream
-import com.example.maharti.ui.theme.Purple
-import com.example.maharti.ui.theme.Ink
-import com.example.maharti.ui.theme.Lavender
-import com.example.maharti.ui.theme.Mint
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import com.example.maharti.data.ExchangeRequest
+import com.example.maharti.R
 import com.example.maharti.data.ExchangeStatus
-import com.example.maharti.data.SessionChoice
 import com.example.maharti.ui.components.Badge
 import com.example.maharti.ui.components.CardBlock
-import com.example.maharti.ui.components.Choice
 import com.example.maharti.ui.components.Header
-import com.example.maharti.ui.components.Page
 import com.example.maharti.ui.components.PrimaryButton
-import com.example.maharti.ui.components.SectionTitle
 import com.example.maharti.ui.components.SkillMenu
+import com.example.maharti.ui.theme.Cream
+import com.example.maharti.ui.theme.Ink
 
 @Composable
-fun ExchangeSkillsScreen(status: ExchangeStatus, wantedSkills: List<String>, offeredSkills: List<String>, onBack: () -> Unit, onSend: (String, String) -> Unit, onSchedule: () -> Unit) {
+fun ExchangeSkillsScreen(
+    status: ExchangeStatus,
+    wantedSkills: List<String>,
+    offeredSkills: List<String>,
+    onBack: () -> Unit,
+    onSend: (String, String) -> Unit,
+    onSchedule: () -> Unit
+) {
     var wanted by rememberSaveable(wantedSkills) { mutableStateOf(wantedSkills.firstOrNull().orEmpty()) }
     var offered by rememberSaveable(offeredSkills) { mutableStateOf(offeredSkills.firstOrNull().orEmpty()) }
-    Page {
-        Header("Exchange skills", "Select your skills, then send a request.", onBack)
-        Spacer(Modifier.height(24.dp))
-        PrimaryButton(if (status == ExchangeStatus.SENDING) "Sending…" else "Send Request", status in listOf(ExchangeStatus.IDLE, ExchangeStatus.FAILED) && wanted.isNotBlank() && offered.isNotBlank()) { onSend(wanted, offered) }
-        Spacer(Modifier.height(18.dp))
-        CardBlock {
-            SkillMenu("Skill I want", wanted, wantedSkills, status == ExchangeStatus.IDLE || status == ExchangeStatus.FAILED) { wanted = it }
-            SkillMenu("Skill I offer", offered, offeredSkills, status == ExchangeStatus.IDLE || status == ExchangeStatus.FAILED) { offered = it }
-            Text("Options are limited to profile skills.", color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+    val canEdit = status == ExchangeStatus.IDLE || status == ExchangeStatus.DECLINED || status == ExchangeStatus.FAILED
+
+    Column(Modifier.fillMaxSize().background(Cream)) {
+        // Scrollable content
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 28.dp, end = 28.dp, top = 32.dp, bottom = 16.dp)
+        ) {
+            Header(stringResource(R.string.exchange_title), stringResource(R.string.exchange_subtitle), onBack)
+            Spacer(Modifier.height(24.dp))
+            CardBlock {
+                SkillMenu(stringResource(R.string.exchange_skill_want), wanted, wantedSkills, canEdit) { wanted = it }
+                SkillMenu(stringResource(R.string.exchange_skill_offer), offered, offeredSkills, canEdit) { offered = it }
+                Text(stringResource(R.string.exchange_profile_skills_hint), color = Ink.copy(alpha = .7f), fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            when (status) {
+                ExchangeStatus.PENDING -> Badge(stringResource(R.string.exchange_request_sent))
+                ExchangeStatus.ACCEPTED -> Badge(stringResource(R.string.exchange_accepted))
+                ExchangeStatus.DECLINED -> Text(
+                    stringResource(R.string.exchange_declined),
+                    color = MaterialTheme.colorScheme.error
+                )
+                ExchangeStatus.FAILED -> Text(
+                    stringResource(R.string.exchange_send_failed),
+                    color = MaterialTheme.colorScheme.error
+                )
+                else -> Unit
+            }
         }
-        Spacer(Modifier.height(18.dp))
-        when (status) {
-            ExchangeStatus.PENDING -> Badge("✓ Request sent — awaiting acceptance")
-            ExchangeStatus.ACCEPTED -> { Badge("✓ Accepted — choose an available slot"); Spacer(Modifier.height(16.dp)); PrimaryButton("Schedule session", true, onSchedule) }
-            ExchangeStatus.FAILED -> Text("Could not send request. Please try again.", color = MaterialTheme.colorScheme.error)
-            else -> Unit
+
+        // Pinned action button, always visible
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Cream)
+                .padding(horizontal = 28.dp, vertical = 12.dp)
+        ) {
+            if (status == ExchangeStatus.ACCEPTED) {
+                PrimaryButton(stringResource(R.string.exchange_schedule_session), true, onSchedule)
+            } else {
+                PrimaryButton(
+                    stringResource(if (status == ExchangeStatus.SENDING) R.string.exchange_sending else R.string.exchange_send_request),
+                    canEdit && wanted.isNotBlank() && offered.isNotBlank()
+                ) { onSend(wanted, offered) }
+            }
         }
     }
 }
