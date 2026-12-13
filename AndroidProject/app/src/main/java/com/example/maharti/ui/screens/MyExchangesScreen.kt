@@ -29,7 +29,8 @@ data class ExchangeListItem(
     val wantedSkill: String,
     val offeredSkill: String,
     val description: String,
-    val status: String
+    val status: String,
+    val requestId: Long = 0L
 )
 /**
  * Maharti - CSC 402
@@ -41,8 +42,10 @@ data class ExchangeListItem(
 @Composable
 fun MyExchangesScreen(
     exchanges: List<ExchangeListItem> = emptyList(),
+    isLoading: Boolean = false,
     onExploreSkills: () -> Unit = {},
     onExchangeClick: (ExchangeListItem) -> Unit = {},
+    onMarkCompleted: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedTab by rememberSaveable { mutableStateOf("Pending") }
@@ -76,7 +79,10 @@ fun MyExchangesScreen(
             }
         }
 
-        if (visible.isEmpty()) {
+        if (isLoading) {
+            Spacer(Modifier.height(32.dp))
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+        } else if (visible.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 68.dp, bottom = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -123,6 +129,16 @@ fun MyExchangesScreen(
                         Text("You offer: ${item.offeredSkill}", color = ExchangesMuted, fontSize = 12.sp)
                         Text(item.description, color = ExchangesMuted, fontSize = 11.sp)
                         Text(item.status, color = ExchangesPurple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        if (item.status.equals("Upcoming", ignoreCase = true)) {
+                            Button(
+                                onClick = { onMarkCompleted(item.requestId) },
+                                enabled = item.requestId > 0L,
+                                colors = ButtonDefaults.buttonColors(containerColor = ExchangesPurple),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Mark as completed", color = Color.White, fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             }

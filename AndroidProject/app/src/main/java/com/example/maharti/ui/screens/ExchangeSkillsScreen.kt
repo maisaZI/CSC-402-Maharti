@@ -35,7 +35,7 @@ import com.example.maharti.ui.components.SectionTitle
 import com.example.maharti.ui.components.SkillMenu
 
 @Composable
-fun ExchangeSkillsScreen(status: ExchangeStatus, wantedSkills: List<String>, offeredSkills: List<String>, onBack: () -> Unit, onSend: (String, String) -> Unit, onSchedule: () -> Unit) {
+fun ExchangeSkillsScreen(status: ExchangeStatus, wantedSkills: List<String>, offeredSkills: List<String>, onBack: () -> Unit, onSend: (String, String) -> Unit, onSchedule: () -> Unit, recipientName: String? = null) {
     var wanted by rememberSaveable(wantedSkills) { mutableStateOf(wantedSkills.firstOrNull().orEmpty()) }
     var offered by rememberSaveable(offeredSkills) { mutableStateOf(offeredSkills.firstOrNull().orEmpty()) }
     Page {
@@ -50,7 +50,9 @@ fun ExchangeSkillsScreen(status: ExchangeStatus, wantedSkills: List<String>, off
         }
         Spacer(Modifier.height(18.dp))
         when (status) {
-            ExchangeStatus.PENDING -> Badge("✓ Request sent — awaiting acceptance")
+            ExchangeStatus.PENDING -> Badge(
+                "✓ Request sent${recipientName?.let { " to $it" }.orEmpty()} — awaiting acceptance"
+            )
             ExchangeStatus.ACCEPTED -> { Badge("✓ Accepted — choose an available slot"); Spacer(Modifier.height(16.dp)); PrimaryButton("Schedule session", true, onSchedule) }
             ExchangeStatus.FAILED -> Text("Could not send request. Please try again.", color = MaterialTheme.colorScheme.error)
             else -> Unit

@@ -2,6 +2,8 @@ package com.example.maharti.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +68,7 @@ fun SignUpScreen(
 ) {
     var fullName by remember { mutableStateOf("") }
     var universityEmail by remember { mutableStateOf("") }
+    var emailError by remember { mutableStateOf<String?>(null) }
     var selectedMajor by remember { mutableStateOf(majors.firstOrNull().orEmpty()) }
     var majorMenuExpanded by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
@@ -78,6 +81,11 @@ fun SignUpScreen(
     val primaryPurple = Color(0xFF671AB6)
     val textDark = Color(0xFF1D1B20)
     val textMuted = Color(0xFF6E6A73)
+
+    fun isValidUniversityEmail(email: String): Boolean {
+        val regex = Regex("^\\d{10}@iau\\.edu\\.sa$", RegexOption.IGNORE_CASE)
+        return regex.matches(email.trim())
+    }
 
     Column(
         modifier = modifier
@@ -170,13 +178,23 @@ fun SignUpScreen(
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = universityEmail,
-            onValueChange = { universityEmail = it },
+            onValueChange = {
+                universityEmail = it
+                emailError = null
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+            isError = emailError != null,
+            supportingText = {
+                emailError?.let {
+                    Text(text = it, color = Color(0xFFB3261E), fontSize = 12.sp)
+                } ?: Text(text = "Must be 10 digits followed by @iau.edu.sa (e.g., 2021012345@iau.edu.sa)", color = textMuted, fontSize = 11.sp)
+            },
             shape = RoundedCornerShape(14.dp),
             placeholder = {
                 Text(
-                    text = "Enter university email",
+                    text = "2021012345@iau.edu.sa",
                     color = textMuted,
                     fontSize = 14.sp
                 )
@@ -315,6 +333,12 @@ fun SignUpScreen(
         // Primary CTA Button
         Button(
             onClick = {
+                val trimmedEmail = universityEmail.trim()
+                if (!isValidUniversityEmail(trimmedEmail)) {
+                    emailError = "Email must be 10 digits followed by @iau.edu.sa"
+                    return@Button
+                }
+                emailError = null
                 onCreateAccountClick(
                     fullName,
                     universityEmail,

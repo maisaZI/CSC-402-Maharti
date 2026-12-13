@@ -40,6 +40,7 @@ fun MahartiExchangeFlow(
     request: ExchangeRequest?,
     wantedSkills: List<String>,
     offeredSkills: List<String>,
+    recipientName: String? = null,
     availableDates: List<String>,
     availableTimes: List<String>,
     onSend: (wanted: String, offered: String) -> Unit,
@@ -61,7 +62,8 @@ fun MahartiExchangeFlow(
     NavHost(navController = nav, startDestination = "exchange", modifier = modifier) {
         composable("exchange") {
             ExchangeSkillsScreen(status, wantedSkills, offeredSkills, onBack, onSend,
-                onSchedule = { if (status == ExchangeStatus.ACCEPTED && request != null) nav.navigate("schedule") { launchSingleTop = true } })
+                onSchedule = { if (status == ExchangeStatus.ACCEPTED && request != null) nav.navigate("schedule") { launchSingleTop = true } },
+                recipientName = recipientName)
         }
         composable("schedule") {
             val active = request

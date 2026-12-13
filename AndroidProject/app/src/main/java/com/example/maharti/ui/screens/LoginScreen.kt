@@ -16,16 +16,18 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.maharti.data.repository.MahartiRepository
 import com.example.maharti.ui.theme.*
 import com.example.maharti.viewmodel.LoginUiState
 import com.example.maharti.viewmodel.LoginViewModel
 
 @Composable
 fun LoginScreen(
-    onLoginSuccess: () -> Unit,
+    repository: MahartiRepository,
+    onLoginSuccess: (Long) -> Unit,
     onForgotPasswordClick: () -> Unit = {},
     onSignUpClick: () -> Unit = {},
-    viewModel: LoginViewModel = remember { LoginViewModel() }
+    viewModel: LoginViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = LoginViewModel.Factory(repository))
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var passwordVisible by remember { mutableStateOf(false) }
@@ -181,7 +183,7 @@ private fun LoginFormFields(
                 }
             },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Purple,
