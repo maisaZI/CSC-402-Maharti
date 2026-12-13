@@ -7,10 +7,16 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.maharti.data.repository.MahartiDemoAccount
+import com.example.maharti.data.repository.MahartiRepository
 import com.example.maharti.ui.components.BottomNavigationBar
 
 @Composable
-fun MainScreen(navController: NavHostController = rememberNavController()) {
+fun MainScreen(
+    repository: MahartiRepository,
+    currentUserId: Long = MahartiDemoAccount.USER_ID,
+    navController: NavHostController = rememberNavController()
+) {
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -33,7 +39,11 @@ fun MainScreen(navController: NavHostController = rememberNavController()) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            MahartiNavGraph(navController = navController)
+            MahartiNavGraph(
+                navController = navController,
+                repository = repository,
+                currentUserId = currentUserId
+            )
         }
     }
 }

@@ -22,6 +22,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.maharti.ui.theme.MahartiTheme
+import com.example.maharti.viewmodel.ReceiverProfileUiState
+import com.example.maharti.data.repository.UserProfileSnapshot
+import com.example.maharti.data.repository.ReviewItem
 
 val ProfileWarmCream = Color(0xFFFCF8F2)
 val ProfilePurpleAccent = Color(0xFF5F1BA9)
@@ -36,18 +39,33 @@ val ProfileCardWhite = Color(0xFFFFFFFF)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReceiverProfileScreen(
+    uiState: ReceiverProfileUiState,
+    modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {},
     onBackClick: () -> Unit = {},
     onRequestExchange: () -> Unit = {},
-    onSeeAllReviews: () -> Unit = {},
+    onSeeAllReviews: () -> Unit = {}
 ) {
+    val profile = uiState.profile
+    val reviewCount = profile?.reviewCount ?: 0
+    val ratingVal = profile?.rating ?: 0.0
+    val ratingStr = if (reviewCount > 0) String.format(java.util.Locale.ROOT, "%.1f", ratingVal) else "0.0"
+
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(ProfileWarmCream)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        if (uiState.isLoading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        if (uiState.hasError) {
+            Text("Failed to load profile", color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = onRetry) { Text("Retry") }
+        }
 
         Box(
             modifier = Modifier
@@ -65,6 +83,9 @@ fun ReceiverProfileScreen(
             )
         }
 
+        val name = profile?.name ?: "Loading..."
+        val initials = name.split(" ").mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").uppercase()
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -78,7 +99,7 @@ fun ReceiverProfileScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "LA",
+                    text = initials.ifBlank { "ST" },
                     color = ProfilePurpleAccent,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
@@ -89,7 +110,7 @@ fun ReceiverProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = "Layan Ahmed",
+                    text = name,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = ProfileDarkPlum,
@@ -99,7 +120,7 @@ fun ReceiverProfileScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "Graphic Design",
+                        text = profile?.major ?: "General",
                         fontSize = 14.sp,
                         color = ProfileMutedPurpleGray,
                         fontWeight = FontWeight.Medium,
@@ -116,7 +137,7 @@ fun ReceiverProfileScreen(
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = "4.9 (24 reviews)",
+                        text = "$ratingStr ($reviewCount reviews)",
                         fontSize = 14.sp,
                         color = ProfileMutedPurpleGray,
                         fontWeight = FontWeight.Medium,
@@ -125,28 +146,30 @@ fun ReceiverProfileScreen(
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(50.dp),
-            color = ProfileMintBadgeBg,
-            modifier = Modifier.wrapContentWidth(),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        if (profile?.isVerified != false) {
+            Surface(
+                shape = RoundedCornerShape(50.dp),
+                color = ProfileMintBadgeBg,
+                modifier = Modifier.wrapContentWidth(),
             ) {
-                Text(
-                    text = "✓",
-                    color = ProfileMintBadgeText,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                )
-                Text(
-                    text = "Verified University Student",
-                    color = ProfileMintBadgeText,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "✓",
+                        color = ProfileMintBadgeText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                    )
+                    Text(
+                        text = "Verified University Student",
+                        color = ProfileMintBadgeText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                    )
+                }
             }
         }
 
@@ -160,99 +183,18 @@ fun ReceiverProfileScreen(
                 color = ProfileDarkPlum,
             )
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = ProfileCardWhite,
-                shadowElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(text = "✨", fontSize = 14.sp)
-                        Text(
-                            text = "GREAT MATCH FOR YOU",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ProfilePurpleAccent,
-                            letterSpacing = 0.5.sp,
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(ProfileLightLavenderChip, RoundedCornerShape(12.dp))
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "You want",
-                                fontSize = 11.sp,
-                                color = ProfileMutedPurpleGray,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = ProfileCardWhite,
-                            ) {
-                                Text(
-                                    text = "Logo Design",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = ProfileDarkPlum,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "⇄",
-                            fontSize = 18.sp,
-                            color = ProfilePurpleAccent,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.End,
-                        ) {
-                            Text(
-                                text = "Layan wants",
-                                fontSize = 11.sp,
-                                color = ProfileMutedPurpleGray,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = ProfileMintBadgeBg,
-                            ) {
-                                Text(
-                                    text = "PowerPoint",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = ProfileMintBadgeText,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ProfileSkillChip(text = "Logo Design")
-                ProfileSkillChip(text = "Figma")
+                val offered = profile?.offeredSkills.orEmpty()
+                if (offered.isEmpty()) {
+                    Text("No skills offered yet", color = ProfileMutedPurpleGray, fontSize = 13.sp)
+                } else {
+                    offered.forEach { skill ->
+                        ProfileSkillChip(text = skill)
+                    }
+                }
             }
         }
 
@@ -270,8 +212,14 @@ fun ReceiverProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ProfileSkillChip(text = "PowerPoint")
-                ProfileSkillChip(text = "Excel")
+                val learning = profile?.learningSkills.orEmpty()
+                if (learning.isEmpty()) {
+                    Text("No skills wanted yet", color = ProfileMutedPurpleGray, fontSize = 13.sp)
+                } else {
+                    learning.forEach { skill ->
+                        ProfileSkillChip(text = skill)
+                    }
+                }
             }
         }
 
@@ -290,7 +238,7 @@ fun ReceiverProfileScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Student review",
+                        text = "Student reviews",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = ProfileDarkPlum,
@@ -306,7 +254,7 @@ fun ReceiverProfileScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "5.0",
+                            text = ratingStr,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = ProfileDarkPlum,
@@ -314,60 +262,24 @@ fun ReceiverProfileScreen(
                     }
                 }
 
-                Text(
-                    text = "“Friendly, patient and creative.”",
-                    fontSize = 15.sp,
-                    fontStyle = FontStyle.Italic,
-                    color = ProfileDarkPlum,
-                )
-
-                Text(
-                    text = "See all reviews →",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ProfilePurpleAccent,
-                    modifier = Modifier
-                        .clickable(onClick = onSeeAllReviews)
-                        .padding(top = 2.dp),
-                )
-            }
-        }
-
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = ProfileCardWhite,
-            shadowElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Availability",
-                        fontSize = 12.sp,
-                        color = ProfileMutedPurpleGray,
-                    )
-                    Text(
-                        text = "Usually available",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ProfileDarkPlum,
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = ProfileLightLavenderChip,
-                ) {
-                    Text(
-                        text = "Sun–Tue • 4:00–8:00 PM",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = ProfilePurpleAccent,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+                val reviews = profile?.reviews.orEmpty()
+                if (reviews.isEmpty()) {
+                    Text("No reviews yet.", fontSize = 13.sp, color = ProfileMutedPurpleGray, fontStyle = FontStyle.Italic)
+                } else {
+                    reviews.take(1).forEach { rev ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${rev.reviewerName} (★ ${rev.ratingValue})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = ProfileDarkPlum)
+                            if (rev.skillName.isNotBlank()) {
+                                Text("Skill: ${rev.skillName}", fontSize = 12.sp, color = ProfileMutedPurpleGray)
+                            }
+                            if (rev.comment.isNotBlank()) {
+                                Text("“${rev.comment}”", fontSize = 13.sp, fontStyle = FontStyle.Italic, color = ProfileMutedPurpleGray)
+                            }
+                        }
+                    }
+                    if (reviews.size > 1) {
+                        TextButton(onClick = onSeeAllReviews) { Text("See all reviews (${reviews.size})") }
+                    }
                 }
             }
         }
@@ -385,20 +297,6 @@ fun ReceiverProfileScreen(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "Report profile",
-                fontSize = 13.sp,
-                color = ProfileMutedPurpleGray,
-                modifier = Modifier.clickable { },
             )
         }
     }
@@ -428,7 +326,22 @@ fun ReceiverProfileScreenPreview() {
             modifier = Modifier.fillMaxSize(),
             color = ProfileWarmCream,
         ) {
-            ReceiverProfileScreen()
+            ReceiverProfileScreen(
+                uiState = ReceiverProfileUiState(
+                    profile = UserProfileSnapshot(
+                        name = "Layan Ahmed",
+                        major = "Graphic Design",
+                        rating = 4.9,
+                        reviewCount = 24,
+                        exchangesCount = 5,
+                        isVerified = true,
+                        offeredSkills = listOf("Logo Design", "Figma"),
+                        learningSkills = listOf("PowerPoint", "Excel"),
+                        reviews = listOf(ReviewItem("Sara", 5.0, "Friendly and patient."))
+                    ),
+                    isLoading = false
+                )
+            )
         }
     }
 }

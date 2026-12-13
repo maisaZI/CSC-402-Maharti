@@ -11,17 +11,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.maharti.ui.theme.*
+import com.example.maharti.viewmodel.FiltersUiState
 
 @Composable
-fun FiltersScreen(onBack: () -> Unit = {}, onApply: (category: String, matchesOnly: Boolean, rating: String, sort: String) -> Unit = { _, _, _, _ -> }) {
-    var category by remember { mutableStateOf("Design") }
-    var matchesOnly by remember { mutableStateOf(true) }
-    var rating by remember { mutableStateOf("4.0+") }
-    var sort by remember { mutableStateOf("Best match") }
+fun FiltersScreen(
+    state: FiltersUiState,
+    categories: List<String>,
+    onCategoryChanged: (String) -> Unit,
+    onMatchesOnlyChanged: (Boolean) -> Unit,
+    onRatingChanged: (String) -> Unit,
+    onSortChanged: (String) -> Unit,
+    onReset: () -> Unit,
+    onBack: () -> Unit,
+    onApply: (category: String, matchesOnly: Boolean, rating: String, sort: String) -> Unit
+) {
     Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(52.dp).background(LightPurple, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
@@ -38,15 +44,15 @@ fun FiltersScreen(onBack: () -> Unit = {}, onApply: (category: String, matchesOn
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text("Skill category", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DarkText)
             Spacer(Modifier.height(10.dp))
-            val options = listOf("Programming", "Design", "Languages", "Mathematics", "Data Analysis", "Academic Writing")
+            val options = listOf("All") + categories
             options.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                     pair.forEach { item ->
-                        Surface(onClick = { category = item }, modifier = Modifier.weight(1f).height(52.dp),
-                            shape = RoundedCornerShape(14.dp), color = if (category == item) Purple else LightPurple) {
+                        Surface(onClick = { onCategoryChanged(item) }, modifier = Modifier.weight(1f).height(52.dp),
+                            shape = RoundedCornerShape(14.dp), color = if (state.category == item) Purple else LightPurple) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text((if (category == item) "✓  " else "") + item,
-                                    color = if (category == item) Color.White else Purple,
+                                Text((if (state.category == item) "✓  " else "") + item,
+                                    color = if (state.category == item) Color.White else Purple,
                                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -64,7 +70,7 @@ fun FiltersScreen(onBack: () -> Unit = {}, onApply: (category: String, matchesOn
                     Text("Matches for me", fontWeight = FontWeight.SemiBold, color = DarkText)
                     Text("Students who want a skill I offer", fontSize = 11.sp, color = Gray)
                 }
-                Switch(checked = matchesOnly, onCheckedChange = { matchesOnly = it },
+                Switch(checked = state.matchesOnly, onCheckedChange = onMatchesOnlyChanged,
                     colors = SwitchDefaults.colors(checkedTrackColor = Purple))
             }
             Spacer(Modifier.height(20.dp))
@@ -72,9 +78,9 @@ fun FiltersScreen(onBack: () -> Unit = {}, onApply: (category: String, matchesOn
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Any", "4.0+", "4.5+").forEach { value ->
-                    OutlinedButton(onClick = { rating = value }, modifier = Modifier.weight(1f),
+                    OutlinedButton(onClick = { onRatingChanged(value) }, modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(8.dp),
-                        border = BorderStroke(1.dp, if (rating == value) Purple else LightPurple)) {
+                        border = BorderStroke(1.dp, if (state.rating == value) Purple else LightPurple)) {
                         Text(if (value == "Any") value else "$value ★", color = DarkText, fontSize = 12.sp)
                     }
                 }
@@ -82,8 +88,8 @@ fun FiltersScreen(onBack: () -> Unit = {}, onApply: (category: String, matchesOn
             Spacer(Modifier.height(20.dp))
             Text("Sort by", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DarkText)
             listOf("Best match" to "Students who are the best fit for you", "Highest rated" to "Students with the highest average rating").forEach { (value, hint) ->
-                Row(Modifier.fillMaxWidth().clickable { sort = value }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = sort == value, onClick = { sort = value },
+                Row(Modifier.fillMaxWidth().clickable { onSortChanged(value) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = state.sort == value, onClick = { onSortChanged(value) },
                         colors = RadioButtonDefaults.colors(selectedColor = Purple))
                     Column {
                         Text(value, color = DarkText, fontWeight = FontWeight.SemiBold)
@@ -94,10 +100,10 @@ fun FiltersScreen(onBack: () -> Unit = {}, onApply: (category: String, matchesOn
         }
         HorizontalDivider(color = LightPurple)
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = { category = ""; matchesOnly = false; rating = "Any"; sort = "Best match" },
+            OutlinedButton(onClick = onReset,
                 modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, Purple)) { Text("Reset", color = Purple) }
-            Button(onClick = { onApply(category, matchesOnly, rating, sort) },
+            Button(onClick = { onApply(state.category, state.matchesOnly, state.rating, state.sort) },
                 modifier = Modifier.weight(1.5f).height(50.dp), shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Purple)) {
                 Text("Apply filters  →")

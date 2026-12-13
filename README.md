@@ -5,7 +5,7 @@
 
 CSC 402 — Mobile Application Development · Imam Abdulrahman Bin Faisal University
 
-**Project status:** In development · **Platform:** Android · **UI:** Kotlin / Jetpack Compose
+**Project status:** Final submission · **Platform:** Android · **UI:** Kotlin / Jetpack Compose
 
 </div>
 
@@ -13,7 +13,7 @@ CSC 402 — Mobile Application Development · Imam Abdulrahman Bin Faisal Univer
 
 Maharti helps university students exchange skills directly: a student can offer a skill they know in return for learning another. The intended journey includes discovering students and skills, reviewing profiles, sending exchange requests, scheduling accepted exchanges, and managing sessions.
 
-The application is being developed incrementally as part of CSC 402. Descriptions of planned features do not imply that they have already been implemented.
+The final Android app is in [`AndroidProject/`](AndroidProject/); see its README for features, how to run it and current limitations.
 
 ## Repository navigation
 

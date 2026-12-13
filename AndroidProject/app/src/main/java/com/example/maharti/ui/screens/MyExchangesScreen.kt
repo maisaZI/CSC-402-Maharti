@@ -3,6 +3,8 @@ package com.example.maharti.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +20,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.maharti.data.SessionChoice
+import java.time.LocalDate
 
 private val ExchangesBackground = Color(0xFFFFFBF4)
 private val ExchangesPurple = Color(0xFF6121AB)
@@ -29,7 +33,15 @@ data class ExchangeListItem(
     val wantedSkill: String,
     val offeredSkill: String,
     val description: String,
-    val status: String
+    val status: String,
+    val requestId: Long = 0L,
+    val partnerEmail: String = "",
+    val proposedSlots: List<com.example.maharti.data.ExchangeTimeOption> = emptyList(),
+    val contactPreference: String = "Email",
+    val scheduledDate: String? = null,
+    val scheduledTime: String? = null,
+    val alternateScheduleComment: String? = null,
+    val alreadyReviewed: Boolean = false
 )
 /**
  * Maharti - CSC 402
@@ -39,13 +51,25 @@ data class ExchangeListItem(
  * Developer: Samar Alasmakh
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 fun MyExchangesScreen(
     exchanges: List<ExchangeListItem> = emptyList(),
+    isLoading: Boolean = false,
     onExploreSkills: () -> Unit = {},
     onExchangeClick: (ExchangeListItem) -> Unit = {},
+    onMarkCompleted: (Long) -> Unit = {},
+    onEmailPartner: (ExchangeListItem) -> Unit = {},
+    onReschedule: (Long, com.example.maharti.data.SessionChoice) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var selectedTab by rememberSaveable { mutableStateOf("Pending") }
+    var rescheduleRequestId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var rescheduleDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var rescheduleTime by rememberSaveable { mutableStateOf<String?>(null) }
+    var rescheduleLocation by rememberSaveable { mutableStateOf("Online") }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val datePickerState = rememberDatePickerState()
+    val rescheduleTimes = listOf("09:00", "11:00", "13:00", "15:00", "17:00")
     val visible = exchanges.filter { it.status.equals(selectedTab, ignoreCase = true) }
 
     Column(
@@ -76,7 +100,10 @@ fun MyExchangesScreen(
             }
         }
 
-        if (visible.isEmpty()) {
+        if (isLoading) {
+            Spacer(Modifier.height(32.dp))
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+        } else if (visible.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 68.dp, bottom = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -112,7 +139,7 @@ fun MyExchangesScreen(
                 ) { Text("Explore Available Skills", color = Color.White, fontSize = 13.sp) }
             }
         } else {
-            visible.forEach { item ->
+        visible.forEach { item ->
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable { onExchangeClick(item) },
                     color = Color(0xFFF6F0FF), shape = RoundedCornerShape(16.dp)
@@ -122,10 +149,102 @@ fun MyExchangesScreen(
                         Text("You want: ${item.wantedSkill}", color = ExchangesPurple, fontSize = 12.sp)
                         Text("You offer: ${item.offeredSkill}", color = ExchangesMuted, fontSize = 12.sp)
                         Text(item.description, color = ExchangesMuted, fontSize = 11.sp)
+                        item.alternateScheduleComment?.takeIf { it.isNotBlank() }?.let {
+                            Text("Scheduling note: $it", color = ExchangesMuted, fontSize = 11.sp)
+                        }
+                        item.scheduledDate?.let { date ->
+                            Text("Agreed time: $date ${item.scheduledTime.orEmpty()}", color = ExchangesPurple, fontSize = 11.sp)
+                        }
                         Text(item.status, color = ExchangesPurple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        if (item.status.equals("Upcoming", ignoreCase = true)) {
+                            Button(
+                                onClick = { onEmailPartner(item) },
+                                enabled = item.partnerEmail.isNotBlank(),
+                                colors = ButtonDefaults.buttonColors(containerColor = ExchangesPurple),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("Email partner", color = Color.White, fontSize = 12.sp) }
+                            Button(
+                                onClick = {
+                                    rescheduleRequestId = item.requestId
+                                    rescheduleDate = null
+                                    rescheduleTime = null
+                                },
+                                enabled = item.requestId > 0L,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8063A6)),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("Reschedule", color = Color.White, fontSize = 12.sp) }
+                            Button(
+                                onClick = { onMarkCompleted(item.requestId) },
+                                enabled = item.requestId > 0L,
+                                colors = ButtonDefaults.buttonColors(containerColor = ExchangesPurple),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Mark as completed", color = Color.White, fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        if (rescheduleRequestId != null) {
+            AlertDialog(
+                onDismissRequest = { rescheduleRequestId = null },
+                title = { Text("Reschedule exchange") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Choose the date and time you agreed on with your partner.", color = ExchangesMuted)
+                        Button(onClick = { showDatePicker = true }) {
+                            Text(rescheduleDate ?: "Choose date")
+                        }
+                        Text("Time", fontWeight = FontWeight.SemiBold, color = ExchangesInk)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rescheduleTimes.forEach { time ->
+                                FilterChip(
+                                    selected = rescheduleTime == time,
+                                    onClick = { rescheduleTime = time },
+                                    label = { Text(time) }
+                                )
+                            }
+                        }
+                        Text("Meeting method", fontWeight = FontWeight.SemiBold, color = ExchangesInk)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Online", "Campus").forEach { location ->
+                                FilterChip(
+                                    selected = rescheduleLocation == location,
+                                    onClick = { rescheduleLocation = location },
+                                    label = { Text(location) }
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = rescheduleDate != null && rescheduleTime != null,
+                        onClick = {
+                            val requestId = rescheduleRequestId ?: return@TextButton
+                            onReschedule(requestId, SessionChoice(rescheduleDate!!, rescheduleTime!!, rescheduleLocation))
+                            rescheduleRequestId = null
+                        }
+                    ) { Text("Save new time") }
+                },
+                dismissButton = { TextButton(onClick = { rescheduleRequestId = null }) { Text("Cancel") } }
+            )
+        }
+        if (showDatePicker) {
+            DatePickerDialog(
+                onDismissRequest = { showDatePicker = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            rescheduleDate = LocalDate.ofEpochDay(millis / 86_400_000L).toString()
+                        }
+                        showDatePicker = false
+                    }) { Text("Select") }
+                },
+                dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
+            ) { DatePicker(state = datePickerState) }
         }
     }
 }

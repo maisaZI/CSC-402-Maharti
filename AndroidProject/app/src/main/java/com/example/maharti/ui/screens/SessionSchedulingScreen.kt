@@ -35,7 +35,7 @@ import com.example.maharti.ui.components.SectionTitle
 import com.example.maharti.ui.components.SkillMenu
 
 @Composable
-fun SessionSchedulingScreen(request: ExchangeRequest, dates: List<String>, times: List<String>, confirmed: Boolean, confirming: Boolean, bookingFailed: Boolean, onBack: () -> Unit, onConfirm: (SessionChoice) -> Unit, onAnother: () -> Unit) {
+fun SessionSchedulingScreen(request: ExchangeRequest, dates: List<String>, times: List<String>, confirmed: Boolean, confirming: Boolean, bookingFailed: Boolean, onBack: () -> Unit, onConfirm: (SessionChoice) -> Unit, onAnother: () -> Unit, partnerName: String = "your partner", doneLabel: String = "Make Another Request") {
     var date by rememberSaveable(request.id) { mutableStateOf("") }
     var time by rememberSaveable(request.id) { mutableStateOf("") }
     var location by rememberSaveable(request.id) { mutableStateOf("Online") }
@@ -47,8 +47,8 @@ fun SessionSchedulingScreen(request: ExchangeRequest, dates: List<String>, times
         CardBlock {
             Text("EXCHANGE SESSION PLAN", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
-            Text("① Layan teaches you: ${request.wanted}", color = Ink, fontWeight = FontWeight.SemiBold)
-            Text("② You teach Layan: ${request.offered}", color = Ink, fontWeight = FontWeight.SemiBold)
+            Text("① $partnerName teaches you: ${request.wanted}", color = Ink, fontWeight = FontWeight.SemiBold)
+            Text("② You teach $partnerName: ${request.offered}", color = Ink, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(24.dp)); SectionTitle("Choose a date")
         Spacer(Modifier.height(12.dp))
@@ -71,7 +71,7 @@ fun SessionSchedulingScreen(request: ExchangeRequest, dates: List<String>, times
         } else {
             Badge("✓ Session confirmed!")
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Make Another Request", true, onAnother)
+            PrimaryButton(doneLabel, true, onAnother)
         }
     }
 }
