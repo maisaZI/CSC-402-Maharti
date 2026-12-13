@@ -46,6 +46,7 @@ import com.example.maharti.ui.screens.ReviewExchangeRoute
 import com.example.maharti.ui.screens.ReviewsRoute
 import com.example.maharti.ui.screens.SearchScreen
 import com.example.maharti.ui.screens.SenderProfileRoute
+import com.example.maharti.ui.screens.SessionSchedulingRoute
 import com.example.maharti.ui.screens.SignUpScreen
 
 @Composable
@@ -278,8 +279,21 @@ fun MahartiNavGraph(
                 onExploreSkills = { navController.navigateToTab(Routes.SEARCH) },
                 onExchangeClick = { item ->
                     if (item.status == "Completed") navController.navigate(Routes.review(item.requestId.toString()))
+                    if (item.status == "Upcoming") navController.navigate(Routes.session(item.requestId))
                 },
                 onEmailPartner = { item -> openExchangeEmail(context, item) }
+            )
+        }
+
+        composable(
+            route = Routes.SESSION,
+            arguments = listOf(navArgument("requestId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            SessionSchedulingRoute(
+                repository = repository,
+                userId = currentUserId,
+                requestId = backStackEntry.arguments?.getLong("requestId") ?: 0L,
+                onBack = { navController.popBackStack() }
             )
         }
 
