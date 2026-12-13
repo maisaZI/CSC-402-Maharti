@@ -477,7 +477,7 @@ class RoomMahartiRepository(
         reviewerId: Long,
         rating: Int,
         comment: String
-    ) = withContext(Dispatchers.IO) {
+    ): Unit = withContext(Dispatchers.IO) {
         require(rating in 1..5) { "Choose a rating from 1 to 5 stars." }
         database.withTransaction {
             val request = exchangeRequestDao.getById(requestId)
