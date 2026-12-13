@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.maharti.data.local.RequestStatus
+import com.example.maharti.data.SessionChoice
 import com.example.maharti.data.repository.ExchangeItem
 import com.example.maharti.data.repository.MahartiRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +45,12 @@ class MyExchangesViewModel(
     fun markCompleted(requestId: Long) {
         viewModelScope.launch {
             repository.updateRequestStatus(requestId, RequestStatus.COMPLETED)
+        }
+    }
+
+    fun reschedule(requestId: Long, choice: SessionChoice) {
+        viewModelScope.launch {
+            repository.rescheduleExchange(requestId, choice)
         }
     }
 

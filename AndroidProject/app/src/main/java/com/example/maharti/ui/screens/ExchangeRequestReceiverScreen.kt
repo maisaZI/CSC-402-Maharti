@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -39,11 +40,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,6 +56,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.maharti.data.local.PendingRequestRow
+import com.example.maharti.data.ExchangeTimeOption
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.Locale
 import com.example.maharti.viewmodel.ExchangeRequestReceiverUiState
 
 private enum class ReceiverBottomTab(val label: String, val icon: ImageVector) {
@@ -67,7 +76,7 @@ private enum class ReceiverBottomTab(val label: String, val icon: ImageVector) {
 fun ExchangeRequestReceiverScreen(
     uiState: ExchangeRequestReceiverUiState,
     onBackClick: () -> Unit = {},
-    onAccept: (PendingRequestRow) -> Unit = {},
+    onAccept: (PendingRequestRow, ExchangeTimeOption?, String, String) -> Unit = { _, _, _, _ -> },
     onDeclinePrompt: (PendingRequestRow) -> Unit = {},
     onDismissDecline: () -> Unit = {},
     onConfirmDecline: () -> Unit = {},
@@ -245,6 +254,13 @@ fun ExchangeRequestReceiverScreen(
                 }
             } else {
                 val currentRequest = requests.getOrNull(uiState.currentIndex) ?: requests.first()
+                val proposedSlots = parseProposedSlots(currentRequest.proposedSlots)
+                var selectedSlot by remember(currentRequest.requestId) { mutableStateOf(proposedSlots.firstOrNull()) }
+                var noProposedTimeWorks by rememberSaveable(currentRequest.requestId) { mutableStateOf(false) }
+                var scheduleComment by rememberSaveable(currentRequest.requestId) { mutableStateOf("") }
+                var receiverContactPreference by rememberSaveable(currentRequest.requestId) { mutableStateOf("Email") }
+                val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+                val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
 
                 Text(
                     text = "${currentRequest.senderName.substringBefore(" ")} wants to swap skills with you.",
@@ -288,7 +304,7 @@ fun ExchangeRequestReceiverScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "${currentRequest.senderMajor} • ★ 4.9",
+                            text = "${currentRequest.senderMajor} • ${currentRequest.senderEmail}",
                             fontSize = 13.sp,
                             color = textMuted
                         )
@@ -314,10 +330,62 @@ fun ExchangeRequestReceiverScreen(
                                     fontSize = 14.sp,
                                     color = textDark
                                 )
+                                Text("Preferred contact: ${currentRequest.senderContactPreference}", fontSize = 12.sp, color = textMuted)
                             }
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(18.dp))
+                Text("Times proposed by ${currentRequest.senderName.substringBefore(" ")}", fontWeight = FontWeight.Bold, color = textDark)
+                if (proposedSlots.isEmpty()) {
+                    Text("No times were included. Contact the sender to agree on a time.", fontSize = 13.sp, color = textMuted)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        proposedSlots.forEach { slot ->
+                            val dateText = runCatching { LocalDate.parse(slot.date).format(dateFormatter) }.getOrDefault(slot.date)
+                            val timeText = runCatching { LocalTime.parse(slot.time).format(timeFormatter) }.getOrDefault(slot.time)
+                            FilterChip(
+                                selected = !noProposedTimeWorks && selectedSlot == slot,
+                                onClick = { noProposedTimeWorks = false; selectedSlot = slot },
+                                label = { Text("$dateText • $timeText") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                FilterChip(
+                    selected = noProposedTimeWorks,
+                    onClick = {
+                        noProposedTimeWorks = !noProposedTimeWorks
+                        if (noProposedTimeWorks) selectedSlot = null
+                    },
+                    label = { Text("None of these times work for me") }
+                )
+                if (noProposedTimeWorks) {
+                    OutlinedTextField(
+                        value = scheduleComment,
+                        onValueChange = { scheduleComment = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Explain and ask to arrange another time") },
+                        placeholder = { Text("Please contact me by email so we can choose a suitable time.") },
+                        minLines = 2
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Your preferred contact method", fontWeight = FontWeight.SemiBold, color = textDark)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Email", "Microsoft Teams", "In person").forEach { method ->
+                        FilterChip(
+                            selected = receiverContactPreference == method,
+                            onClick = { receiverContactPreference = method },
+                            label = { Text(method, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                uiState.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -345,7 +413,15 @@ fun ExchangeRequestReceiverScreen(
                     }
 
                     Button(
-                        onClick = { onAccept(currentRequest) },
+                        onClick = {
+                            onAccept(
+                                currentRequest,
+                                if (noProposedTimeWorks) null else selectedSlot,
+                                scheduleComment,
+                                receiverContactPreference
+                            )
+                        },
+                        enabled = if (noProposedTimeWorks) scheduleComment.isNotBlank() else selectedSlot != null,
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp),
@@ -366,3 +442,13 @@ fun ExchangeRequestReceiverScreen(
         }
     }
 }
+
+private fun parseProposedSlots(value: String): List<ExchangeTimeOption> = value
+    .lineSequence()
+    .mapNotNull { line ->
+        val parts = line.split('|', limit = 2)
+        if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+            ExchangeTimeOption(parts[0], parts[1])
+        } else null
+    }
+    .toList()

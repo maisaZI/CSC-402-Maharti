@@ -101,6 +101,12 @@ data class ExchangeRequestEntity(
     val skillOffer: String,
     val skillWant: String,
     val status: RequestStatus = RequestStatus.PENDING,
+    val proposedSlots: String = "",
+    val senderContactPreference: String = "Email",
+    val receiverContactPreference: String = "Email",
+    val senderPolicyAccepted: Boolean = false,
+    val receiverPolicyAccepted: Boolean = false,
+    val alternateScheduleComment: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -188,6 +194,7 @@ data class RatingEntity(
     val reviewerID: Long,
     val reviewedUserID: Long,
     val ratingValue: Double,
+    val skillName: String = "",
     val reviewText: String? = null
 )
 

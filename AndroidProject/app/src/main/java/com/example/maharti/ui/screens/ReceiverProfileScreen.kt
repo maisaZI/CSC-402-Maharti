@@ -43,7 +43,8 @@ fun ReceiverProfileScreen(
     modifier: Modifier = Modifier,
     onRetry: () -> Unit = {},
     onBackClick: () -> Unit = {},
-    onRequestExchange: () -> Unit = {}
+    onRequestExchange: () -> Unit = {},
+    onSeeAllReviews: () -> Unit = {}
 ) {
     val profile = uiState.profile
     val reviewCount = profile?.reviewCount ?: 0
@@ -265,13 +266,19 @@ fun ReceiverProfileScreen(
                 if (reviews.isEmpty()) {
                     Text("No reviews yet.", fontSize = 13.sp, color = ProfileMutedPurpleGray, fontStyle = FontStyle.Italic)
                 } else {
-                    reviews.forEach { rev ->
+                    reviews.take(1).forEach { rev ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("${rev.reviewerName} (★ ${rev.ratingValue})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = ProfileDarkPlum)
+                            if (rev.skillName.isNotBlank()) {
+                                Text("Skill: ${rev.skillName}", fontSize = 12.sp, color = ProfileMutedPurpleGray)
+                            }
                             if (rev.comment.isNotBlank()) {
                                 Text("“${rev.comment}”", fontSize = 13.sp, fontStyle = FontStyle.Italic, color = ProfileMutedPurpleGray)
                             }
                         }
+                    }
+                    if (reviews.size > 1) {
+                        TextButton(onClick = onSeeAllReviews) { Text("See all reviews (${reviews.size})") }
                     }
                 }
             }

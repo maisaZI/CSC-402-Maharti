@@ -1,11 +1,17 @@
 package com.example.maharti.navigation
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,11 +42,11 @@ import com.example.maharti.ui.screens.NotificationsScreen
 import com.example.maharti.ui.screens.NotificationItem
 import com.example.maharti.ui.screens.NotificationType
 import com.example.maharti.ui.screens.ReceiverProfileRoute
-import com.example.maharti.ui.screens.ReviewExchangeScreen
+import com.example.maharti.ui.screens.ReviewExchangeRoute
+import com.example.maharti.ui.screens.ReviewsRoute
 import com.example.maharti.ui.screens.SearchScreen
 import com.example.maharti.ui.screens.SenderProfileRoute
 import com.example.maharti.ui.screens.SignUpScreen
-import com.example.maharti.ui.screens.sampleNotifications
 
 @Composable
 fun MahartiNavGraph(
@@ -190,7 +196,8 @@ fun MahartiNavGraph(
                     exchangeStatus = ExchangeStatus.IDLE
                     exchangeRequest = null
                     navController.navigate(Routes.EXCHANGE)
-                }
+                },
+                onSeeAllReviews = { navController.navigate(Routes.reviews(studentId.toString())) }
             )
         }
 
@@ -217,7 +224,7 @@ fun MahartiNavGraph(
                         recipientName = receiverProfile!!.name,
                         availableDates = listOf("October 4, 2026", "October 5, 2026", "October 6, 2026"),
                         availableTimes = listOf("4:00 PM", "5:30 PM", "7:00 PM"),
-                        onSend = { wanted, offered ->
+                        onSend = { wanted, offered, proposedSlots, contactPreference ->
                             exchangeStatus = ExchangeStatus.SENDING
                             coroutineScope.launch {
                                 try {
@@ -225,7 +232,9 @@ fun MahartiNavGraph(
                                         senderId = currentUserId,
                                         receiverId = receiverId,
                                         wantedSkill = wanted,
-                                        offeredSkill = offered
+                                        offeredSkill = offered,
+                                        proposedSlots = proposedSlots,
+                                        senderContactPreference = contactPreference
                                     )
                                     exchangeRequest = ExchangeRequest(requestId.toString(), wanted, offered)
                                     exchangeStatus = ExchangeStatus.PENDING
@@ -254,7 +263,7 @@ fun MahartiNavGraph(
                 repository = repository,
                 userId = currentUserId,
                 onBackClick = { navController.popBackStack() },
-                onAcceptExchangeClick = {},
+                onAcceptExchangeClick = { navController.navigateToTab(Routes.MY_EXCHANGES) },
                 onBottomNavClick = { tabName ->
                     navController.navigateToTab(Routes.tabToRoute(tabName.replaceFirstChar { it.uppercase() }))
                 }
@@ -262,11 +271,15 @@ fun MahartiNavGraph(
         }
 
         composable(Routes.MY_EXCHANGES) {
+            val context = LocalContext.current
             MyExchangesRoute(
                 repository = repository,
                 userId = currentUserId,
                 onExploreSkills = { navController.navigateToTab(Routes.SEARCH) },
-                onExchangeClick = { item -> navController.navigate(Routes.review(item.studentName)) }
+                onExchangeClick = { item ->
+                    if (item.status == "Completed") navController.navigate(Routes.review(item.requestId.toString()))
+                },
+                onEmailPartner = { item -> openExchangeEmail(context, item) }
             )
         }
 
@@ -275,6 +288,7 @@ fun MahartiNavGraph(
                 repository = repository,
                 userId = currentUserId,
                 onEditProfile = { navController.navigate(Routes.BUILD_PROFILE) },
+                onSeeAllReviews = { navController.navigate(Routes.reviews(currentUserId.toString())) },
                 onLogOut = {
                     navController.navigate(Routes.LOGIN) {
                         popUpTo(0) { inclusive = true }
@@ -293,7 +307,7 @@ fun MahartiNavGraph(
                         time = "Just now",
                         unread = true
                     )
-                } + sampleNotifications.filter { it.type != NotificationType.EXCHANGE_REQUEST },
+                },
                 onBackClick = { navController.popBackStack() },
                 onExchangeRequestClick = { navController.navigate(Routes.EXCHANGE_REQUEST) },
                 onReviewClick = { navController.navigate(Routes.review("2")) }
@@ -303,11 +317,60 @@ fun MahartiNavGraph(
         composable(
             route = Routes.REVIEW,
             arguments = listOf(navArgument("exchangeId") { type = NavType.StringType })
-        ) {
-            ReviewExchangeScreen(
-                onBackClick = { navController.popBackStack() },
-                onReviewSubmitted = { navController.popBackStack() }
-            )
+        ) { backStackEntry ->
+            val requestId = backStackEntry.arguments?.getString("exchangeId")?.toLongOrNull()
+            if (requestId != null) {
+                ReviewExchangeRoute(
+                    repository = repository,
+                    requestId = requestId,
+                    reviewerId = currentUserId,
+                    onBackClick = { navController.popBackStack() }
+                )
+            } else {
+                Text("This exchange could not be found.")
+            }
         }
+
+        composable(
+            route = Routes.REVIEWS,
+            arguments = listOf(navArgument("studentId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val studentId = backStackEntry.arguments?.getString("studentId")?.toLongOrNull()
+            if (studentId != null) {
+                ReviewsRoute(repository, studentId) { navController.popBackStack() }
+            } else {
+                Text("Student reviews could not be loaded.")
+            }
+        }
+    }
+}
+
+private fun openExchangeEmail(context: Context, item: com.example.maharti.ui.screens.ExchangeListItem) {
+    val subject = "Maharti exchange: ${item.wantedSkill} ⇌ ${item.offeredSkill}"
+    val proposedTimes = if (item.scheduledDate != null) {
+        "Agreed session: ${item.scheduledDate} ${item.scheduledTime.orEmpty()}"
+    } else {
+        "Proposed times: ${item.proposedSlots.joinToString { "${it.date} ${it.time}" }.ifBlank { "To be agreed by email" }}"
+    }
+    val body = buildString {
+        appendLine("Hello ${item.studentName},")
+        appendLine()
+        appendLine("I am contacting you about our Maharti skill exchange.")
+        appendLine("Skill I want: ${item.wantedSkill}")
+        appendLine("Skill I offer: ${item.offeredSkill}")
+        appendLine(proposedTimes)
+        appendLine("Preferred contact methods: ${item.contactPreference}")
+        item.alternateScheduleComment?.takeIf { it.isNotBlank() }?.let {
+            appendLine("Scheduling note: $it")
+        }
+        appendLine()
+        append("Please reply so we can coordinate the session.")
+    }
+    val uri = Uri.parse("mailto:${item.partnerEmail}?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
+    val intent = Intent.createChooser(Intent(Intent.ACTION_SENDTO, uri), "Email exchange partner")
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No email app is available on this device.", Toast.LENGTH_LONG).show()
     }
 }

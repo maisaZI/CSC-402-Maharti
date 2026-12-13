@@ -132,6 +132,30 @@ interface UserSkillDao {
 
 @Dao
 interface ExchangeRequestDao {
+    @Query("SELECT * FROM ExchangeRequest WHERE requestID = :requestId LIMIT 1")
+    suspend fun getById(requestId: Long): ExchangeRequestEntity?
+
+    @Query("SELECT * FROM ExchangeRequest ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<ExchangeRequestEntity>>
+
+    @Query("""
+        SELECT ExchangeRequest.requestID AS requestId,
+               ExchangeRequest.senderID AS senderId,
+               `User`.fullName AS senderName,
+               `User`.major AS senderMajor,
+               `User`.email AS senderEmail,
+               ExchangeRequest.skillOffer AS skillOffer,
+               ExchangeRequest.skillWant AS skillWant,
+               ExchangeRequest.proposedSlots AS proposedSlots,
+               ExchangeRequest.senderContactPreference AS senderContactPreference
+        FROM ExchangeRequest
+        INNER JOIN `User` ON `User`.userID = ExchangeRequest.senderID
+        WHERE ExchangeRequest.receiverID = :userId
+          AND ExchangeRequest.status = 'PENDING'
+        ORDER BY ExchangeRequest.createdAt DESC
+    """)
+    fun observePendingReceived(userId: Long): Flow<List<PendingRequestRow>>
+
     @Query("SELECT * FROM ExchangeRequest WHERE senderID = :userId ORDER BY createdAt DESC")
     suspend fun getSentByUser(userId: Long): List<ExchangeRequestEntity>
 
@@ -146,12 +170,31 @@ interface ExchangeRequestDao {
 
     @Query("UPDATE ExchangeRequest SET status = :status WHERE requestID = :requestId")
     suspend fun updateStatus(requestId: Long, status: RequestStatus)
+
+    @Query("""
+        UPDATE ExchangeRequest
+        SET status = :status,
+            receiverPolicyAccepted = :receiverPolicyAccepted,
+            receiverContactPreference = :receiverContactPreference,
+            alternateScheduleComment = :alternateScheduleComment
+        WHERE requestID = :requestId
+    """)
+    suspend fun updateAcceptance(
+        requestId: Long,
+        status: RequestStatus,
+        receiverPolicyAccepted: Boolean,
+        receiverContactPreference: String,
+        alternateScheduleComment: String?
+    )
 }
 
 @Dao
 interface AvailabilityDao {
     @Query("SELECT * FROM Availability WHERE userID = :userId ORDER BY availableDate, startTime")
     suspend fun getByUser(userId: Long): List<AvailabilityEntity>
+
+    @Query("SELECT * FROM Availability WHERE availabilityID = :availabilityId LIMIT 1")
+    suspend fun getById(availabilityId: Long): AvailabilityEntity?
 
     @Insert
     suspend fun insert(availability: AvailabilityEntity): Long
@@ -171,8 +214,14 @@ interface SessionSchedulingDao {
     @Query("SELECT * FROM sessionScheduling WHERE requestID = :requestId ORDER BY sessionDate, startTime")
     suspend fun getByRequest(requestId: Long): List<SessionSchedulingEntity>
 
+    @Query("SELECT * FROM sessionScheduling ORDER BY sessionDate, startTime")
+    fun observeAll(): Flow<List<SessionSchedulingEntity>>
+
     @Insert
     suspend fun insert(session: SessionSchedulingEntity): Long
+
+    @Query("DELETE FROM sessionScheduling WHERE requestID = :requestId")
+    suspend fun deleteByRequest(requestId: Long)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(sessions: List<SessionSchedulingEntity>)
@@ -186,6 +235,8 @@ interface SessionSchedulingDao {
 
 @Dao
 interface RatingDao {
+    @Query("SELECT * FROM Rating ORDER BY ratingID DESC")
+    fun observeAll(): Flow<List<RatingEntity>>
     @Query("SELECT * FROM Rating WHERE reviewedUserID = :userId ORDER BY ratingID DESC")
     suspend fun getByUser(userId: Long): List<RatingEntity>
 
@@ -195,11 +246,28 @@ interface RatingDao {
     @Query("""
         SELECT reviewedUserID AS userId,
                AVG(ratingValue) AS averageRating,
-               COUNT(ratingID) AS reviewCount
+               COUNT(DISTINCT CAST(requestID AS TEXT) || ':' || CAST(reviewerID AS TEXT)) AS reviewCount
         FROM Rating
         GROUP BY reviewedUserID
     """)
     fun observeSummaries(): Flow<List<RatingSummaryRow>>
+
+    @Query("""
+        SELECT Rating.requestID AS requestId,
+               Rating.reviewerID AS reviewerId,
+               `User`.fullName AS reviewerName,
+               Rating.skillName AS skillName,
+               Rating.ratingValue AS ratingValue,
+               Rating.reviewText AS reviewText
+        FROM Rating
+        INNER JOIN `User` ON `User`.userID = Rating.reviewerID
+        WHERE Rating.reviewedUserID = :userId
+        ORDER BY Rating.ratingID DESC
+    """)
+    fun observeReviewsForUser(userId: Long): Flow<List<ProfileReviewRow>>
+
+    @Query("SELECT * FROM Rating WHERE requestID = :requestId AND reviewerID = :reviewerId LIMIT 1")
+    suspend fun getByRequestAndReviewer(requestId: Long, reviewerId: Long): RatingEntity?
 
     @Insert
     suspend fun insert(rating: RatingEntity): Long
@@ -240,4 +308,25 @@ data class RatingSummaryRow(
     val userId: Long,
     val averageRating: Double?,
     val reviewCount: Int
+)
+
+data class PendingRequestRow(
+    val requestId: Long,
+    val senderId: Long,
+    val senderName: String,
+    val senderMajor: String,
+    val senderEmail: String,
+    val skillOffer: String,
+    val skillWant: String,
+    val proposedSlots: String,
+    val senderContactPreference: String
+)
+
+data class ProfileReviewRow(
+    val requestId: Long,
+    val reviewerId: Long,
+    val reviewerName: String,
+    val skillName: String,
+    val ratingValue: Double,
+    val reviewText: String?
 )

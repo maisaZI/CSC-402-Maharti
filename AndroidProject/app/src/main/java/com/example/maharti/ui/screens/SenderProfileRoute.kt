@@ -14,6 +14,7 @@ fun SenderProfileRoute(
     userId: Long,
     onEditProfile: () -> Unit,
     onLogOut: () -> Unit,
+    onSeeAllReviews: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SenderProfileViewModel = viewModel(
         key = "sender-profile-$userId",
@@ -27,6 +28,7 @@ fun SenderProfileRoute(
         onRetry = viewModel::retry,
         onEditProfile = onEditProfile,
         onLogOut = onLogOut,
+        onSeeAllReviews = onSeeAllReviews,
         modifier = modifier
     )
 }

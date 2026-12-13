@@ -1,6 +1,8 @@
 package com.example.maharti.data.repository
 
 import com.example.maharti.data.local.SkillType
+import com.example.maharti.data.ExchangeTimeOption
+import com.example.maharti.data.SessionChoice
 import kotlinx.coroutines.flow.Flow
 
 data class CategoryOption(
@@ -66,7 +68,17 @@ data class SearchSnapshot(
 data class ReviewItem(
     val reviewerName: String,
     val ratingValue: Double,
-    val comment: String
+    val comment: String,
+    val skillName: String = ""
+)
+
+data class ReviewExchangeSnapshot(
+    val requestId: Long,
+    val partnerName: String,
+    val partnerSkill: String,
+    val otherSkill: String,
+    val hasAlreadyReviewed: Boolean,
+    val isCompleted: Boolean
 )
 
 data class UserProfileSnapshot(
@@ -87,7 +99,14 @@ data class ExchangeItem(
     val wantedSkill: String,
     val offeredSkill: String,
     val description: String,
-    val status: String
+    val status: String,
+    val partnerEmail: String = "",
+    val proposedSlots: List<ExchangeTimeOption> = emptyList(),
+    val scheduledDate: String? = null,
+    val scheduledTime: String? = null,
+    val alternateScheduleComment: String? = null,
+    val contactPreference: String = "Email",
+    val alreadyReviewed: Boolean = false
 )
 
 interface MahartiRepository {
@@ -97,9 +116,26 @@ interface MahartiRepository {
     fun observeHome(userId: Long): Flow<HomeSnapshot>
     fun observeBuildProfile(userId: Long): Flow<BuildProfileSnapshot>
     fun observeUserProfile(userId: Long): Flow<UserProfileSnapshot?>
+    fun observeReviewExchange(requestId: Long, currentUserId: Long): Flow<ReviewExchangeSnapshot?>
     fun observePendingRequests(userId: Long): Flow<List<com.example.maharti.data.local.PendingRequestRow>>
     fun observeMyExchanges(userId: Long): Flow<List<ExchangeItem>>
-    suspend fun createExchangeRequest(senderId: Long, receiverId: Long, wantedSkill: String, offeredSkill: String): Long
+    suspend fun createExchangeRequest(
+        senderId: Long,
+        receiverId: Long,
+        wantedSkill: String,
+        offeredSkill: String,
+        proposedSlots: List<ExchangeTimeOption>,
+        senderContactPreference: String
+    ): Long
+    suspend fun acceptExchangeRequest(
+        requestId: Long,
+        receiverId: Long,
+        agreedSlot: ExchangeTimeOption?,
+        alternateScheduleComment: String,
+        receiverContactPreference: String
+    )
+    suspend fun rescheduleExchange(requestId: Long, choice: SessionChoice)
+    suspend fun submitReview(requestId: Long, reviewerId: Long, rating: Int, comment: String)
     suspend fun saveProfile(userId: Long, skills: List<ProfileSkillSelection>)
     suspend fun updateRequestStatus(requestId: Long, status: com.example.maharti.data.local.RequestStatus)
     suspend fun registerUser(fullName: String, email: String, major: String): Long
