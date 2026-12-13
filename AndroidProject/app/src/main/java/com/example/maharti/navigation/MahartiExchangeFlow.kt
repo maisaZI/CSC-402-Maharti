@@ -43,7 +43,7 @@ fun MahartiExchangeFlow(
     recipientName: String? = null,
     availableDates: List<String>,
     availableTimes: List<String>,
-    onSend: (wanted: String, offered: String) -> Unit,
+    onSend: (wanted: String, offered: String, slots: List<com.example.maharti.data.ExchangeTimeOption>, contactPreference: String) -> Unit,
     onConfirm: (ExchangeRequest, SessionChoice, onResult: (Boolean) -> Unit) -> Unit,
     onReset: () -> Unit,
     onBack: () -> Unit,

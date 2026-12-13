@@ -14,6 +14,7 @@ fun MyExchangesRoute(
     userId: Long,
     onExploreSkills: () -> Unit,
     onExchangeClick: (ExchangeListItem) -> Unit,
+    onEmailPartner: (ExchangeListItem) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: MyExchangesViewModel = viewModel(
         key = "my-exchanges-$userId",
@@ -30,13 +31,22 @@ fun MyExchangesRoute(
                 offeredSkill = item.offeredSkill,
                 description = item.description,
                 status = item.status,
-                requestId = item.requestId
+                requestId = item.requestId,
+                partnerEmail = item.partnerEmail,
+                proposedSlots = item.proposedSlots,
+                contactPreference = item.contactPreference,
+                scheduledDate = item.scheduledDate,
+                scheduledTime = item.scheduledTime,
+                alternateScheduleComment = item.alternateScheduleComment,
+                alreadyReviewed = item.alreadyReviewed
             )
         },
         isLoading = uiState.isLoading,
         onExploreSkills = onExploreSkills,
         onExchangeClick = onExchangeClick,
         onMarkCompleted = viewModel::markCompleted,
+        onEmailPartner = onEmailPartner,
+        onReschedule = viewModel::reschedule,
         modifier = modifier
     )
 }

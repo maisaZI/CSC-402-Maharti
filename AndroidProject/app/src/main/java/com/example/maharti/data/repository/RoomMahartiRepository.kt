@@ -1,6 +1,8 @@
 package com.example.maharti.data.repository
 
 import androidx.room.withTransaction
+import com.example.maharti.data.ExchangeTimeOption
+import com.example.maharti.data.SessionChoice
 import com.example.maharti.data.local.PasswordResetEntity
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -223,7 +225,8 @@ class RoomMahartiRepository(
             ReviewItem(
                 reviewerName = it.reviewerName,
                 ratingValue = it.ratingValue,
-                comment = it.comment.orEmpty()
+                comment = it.reviewText.orEmpty(),
+                skillName = it.skillName
             )
         }
 
@@ -237,6 +240,35 @@ class RoomMahartiRepository(
             offeredSkills = offered,
             learningSkills = learning,
             reviews = reviewItems
+        )
+    }
+
+    override fun observeReviewExchange(
+        requestId: Long,
+        currentUserId: Long
+    ): Flow<ReviewExchangeSnapshot?> = combine(
+        exchangeRequestDao.observeAll(),
+        userDao.observeAll(),
+        ratingDao.observeAll()
+    ) { requests, users, ratings ->
+        val request = requests.firstOrNull { it.requestID == requestId } ?: return@combine null
+        val partnerId = when (currentUserId) {
+            request.senderID -> request.receiverID
+            request.receiverID -> request.senderID
+            else -> return@combine null
+        }
+        val partner = users.firstOrNull { it.userID == partnerId } ?: return@combine null
+        val partnerSkill = if (currentUserId == request.senderID) request.skillWant else request.skillOffer
+        val otherSkill = if (currentUserId == request.senderID) request.skillOffer else request.skillWant
+        ReviewExchangeSnapshot(
+            requestId = request.requestID,
+            partnerName = partner.fullName,
+            partnerSkill = partnerSkill,
+            otherSkill = otherSkill,
+            hasAlreadyReviewed = ratings.any {
+                it.requestID == requestId && it.reviewerID == currentUserId
+            },
+            isCompleted = request.status == RequestStatus.COMPLETED
         )
     }
 
@@ -268,9 +300,12 @@ class RoomMahartiRepository(
 
     override fun observeMyExchanges(userId: Long): Flow<List<ExchangeItem>> = combine(
         exchangeRequestDao.observeAll(),
-        userDao.observeAll()
-    ) { requests, users ->
+        userDao.observeAll(),
+        sessionSchedulingDao.observeAll(),
+        ratingDao.observeAll()
+    ) { requests, users, sessions, ratings ->
         val userMap = users.associateBy { it.userID }
+        val sessionsByRequest = sessions.groupBy { it.requestID }
         requests.filter { request ->
             when (request.status) {
                 RequestStatus.PENDING -> request.senderID == userId
@@ -283,11 +318,17 @@ class RoomMahartiRepository(
             val partnerId = if (req.senderID == userId) req.receiverID else req.senderID
             val partner = userMap[partnerId]
             val partnerName = partner?.fullName ?: "Campus Partner"
+            val partnerEmail = partner?.email.orEmpty()
+            val schedule = sessionsByRequest[req.requestID].orEmpty().firstOrNull()
 
             val (statusTab, desc) = when (req.status) {
                 RequestStatus.PENDING -> "Pending" to "Exchange request awaiting response"
                 RequestStatus.REJECTED -> "Declined" to "Exchange request declined"
-                RequestStatus.ACCEPTED -> "Upcoming" to "Exchange accepted"
+                RequestStatus.ACCEPTED -> "Upcoming" to if (schedule == null) {
+                    "Accepted • Choose a new time"
+                } else {
+                    "Accepted • ${schedule.sessionDate} at ${schedule.startTime}"
+                }
                 RequestStatus.COMPLETED -> "Completed" to "Exchange completed"
             }
             ExchangeItem(
@@ -296,7 +337,14 @@ class RoomMahartiRepository(
                 wantedSkill = if (isSender) req.skillWant else req.skillOffer,
                 offeredSkill = if (isSender) req.skillOffer else req.skillWant,
                 description = desc,
-                status = statusTab
+                status = statusTab,
+                partnerEmail = partnerEmail,
+                proposedSlots = decodeSlots(req.proposedSlots),
+                scheduledDate = schedule?.sessionDate?.toString(),
+                scheduledTime = schedule?.startTime?.toString(),
+                alternateScheduleComment = req.alternateScheduleComment,
+                contactPreference = "Sender: ${req.senderContactPreference}; receiver: ${req.receiverContactPreference}",
+                alreadyReviewed = ratings.any { it.requestID == req.requestID && it.reviewerID == userId }
             )
         }
     }
@@ -309,12 +357,15 @@ class RoomMahartiRepository(
         senderId: Long,
         receiverId: Long,
         wantedSkill: String,
-        offeredSkill: String
+        offeredSkill: String,
+        proposedSlots: List<ExchangeTimeOption>,
+        senderContactPreference: String
     ): Long = withContext(Dispatchers.IO) {
         require(senderId != receiverId) { "You cannot request an exchange with yourself." }
         require(userDao.getById(senderId) != null) { "Your account could not be found." }
         require(userDao.getById(receiverId) != null) { "The selected student could not be found." }
         require(wantedSkill.isNotBlank() && offeredSkill.isNotBlank()) { "Choose both exchange skills." }
+        require(proposedSlots.isNotEmpty()) { "Choose at least one available date and time." }
 
         exchangeRequestDao.insert(
             ExchangeRequestEntity(
@@ -322,10 +373,151 @@ class RoomMahartiRepository(
                 receiverID = receiverId,
                 skillOffer = offeredSkill.trim(),
                 skillWant = wantedSkill.trim(),
-                status = RequestStatus.PENDING
+                status = RequestStatus.PENDING,
+                proposedSlots = encodeSlots(proposedSlots),
+                senderContactPreference = senderContactPreference.trim().ifBlank { "Email" },
+                senderPolicyAccepted = true
             )
         )
     }
+
+    override suspend fun acceptExchangeRequest(
+        requestId: Long,
+        receiverId: Long,
+        agreedSlot: ExchangeTimeOption?,
+        alternateScheduleComment: String,
+        receiverContactPreference: String
+    ) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val request = exchangeRequestDao.getById(requestId)
+                ?: throw IllegalArgumentException("This exchange request no longer exists.")
+            require(request.receiverID == receiverId) { "Only the recipient can accept this request." }
+            require(request.status == RequestStatus.PENDING) { "This request has already been handled." }
+            if (agreedSlot != null) {
+                require(agreedSlot in decodeSlots(request.proposedSlots)) {
+                    "Select one of the times proposed in the request."
+                }
+                val date = LocalDate.parse(agreedSlot.date)
+                val start = LocalTime.parse(agreedSlot.time)
+                val end = start.plusHours(1)
+                val availabilityId = availabilityDao.insert(
+                    AvailabilityEntity(
+                        userID = request.receiverID,
+                        availableDate = date,
+                        startTime = start,
+                        endTime = end
+                    )
+                )
+                sessionSchedulingDao.insert(
+                    SessionSchedulingEntity(
+                        requestID = requestId,
+                        availabilityID = availabilityId,
+                        sessionDate = date,
+                        startTime = start,
+                        endTime = end,
+                        location = "Online"
+                    )
+                )
+            } else {
+                require(alternateScheduleComment.isNotBlank()) {
+                    "Explain why the proposed times do not work."
+                }
+            }
+            exchangeRequestDao.updateAcceptance(
+                requestId = requestId,
+                status = RequestStatus.ACCEPTED,
+                receiverPolicyAccepted = true,
+                receiverContactPreference = receiverContactPreference.trim().ifBlank { "Email" },
+                alternateScheduleComment = alternateScheduleComment.trim().takeIf { it.isNotBlank() }
+            )
+        }
+    }
+
+    override suspend fun rescheduleExchange(requestId: Long, choice: SessionChoice) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val request = exchangeRequestDao.getById(requestId)
+                ?: throw IllegalArgumentException("This exchange request no longer exists.")
+            require(request.status == RequestStatus.ACCEPTED) { "Only upcoming exchanges can be rescheduled." }
+            val date = LocalDate.parse(choice.date)
+            val start = LocalTime.parse(choice.time)
+            val end = start.plusHours(1)
+            val previousSessions = sessionSchedulingDao.getByRequest(requestId)
+            sessionSchedulingDao.deleteByRequest(requestId)
+            previousSessions.forEach { availabilityDao.delete(it.availabilityID) }
+            val availabilityId = availabilityDao.insert(
+                AvailabilityEntity(
+                    userID = request.receiverID,
+                    availableDate = date,
+                    startTime = start,
+                    endTime = end
+                )
+            )
+            sessionSchedulingDao.insert(
+                SessionSchedulingEntity(
+                    requestID = requestId,
+                    availabilityID = availabilityId,
+                    sessionDate = date,
+                    startTime = start,
+                    endTime = end,
+                    location = choice.location
+                )
+            )
+            exchangeRequestDao.updateAcceptance(
+                requestId = requestId,
+                status = RequestStatus.ACCEPTED,
+                receiverPolicyAccepted = true,
+                receiverContactPreference = request.receiverContactPreference,
+                alternateScheduleComment = null
+            )
+        }
+    }
+
+    override suspend fun submitReview(
+        requestId: Long,
+        reviewerId: Long,
+        rating: Int,
+        comment: String
+    ) = withContext(Dispatchers.IO) {
+        require(rating in 1..5) { "Choose a rating from 1 to 5 stars." }
+        database.withTransaction {
+            val request = exchangeRequestDao.getById(requestId)
+                ?: throw IllegalArgumentException("This exchange request no longer exists.")
+            require(request.status == RequestStatus.COMPLETED) { "Complete the exchange before leaving a review." }
+            val reviewedUserId = when (reviewerId) {
+                request.senderID -> request.receiverID
+                request.receiverID -> request.senderID
+                else -> throw IllegalArgumentException("You are not part of this exchange.")
+            }
+            require(ratingDao.getByRequestAndReviewer(requestId, reviewerId) == null) {
+                "You already reviewed this exchange."
+            }
+            val skillName = if (reviewerId == request.senderID) request.skillWant else request.skillOffer
+            ratingDao.insert(
+                RatingEntity(
+                    requestID = requestId,
+                    reviewerID = reviewerId,
+                    reviewedUserID = reviewedUserId,
+                    ratingValue = rating.toDouble(),
+                    skillName = skillName,
+                    reviewText = comment.trim().ifBlank { null }
+                )
+            )
+        }
+    }
+
+    private fun encodeSlots(slots: List<ExchangeTimeOption>): String = slots
+        .distinct()
+        .joinToString("\n") { "${it.date}|${it.time}" }
+
+    private fun decodeSlots(value: String): List<ExchangeTimeOption> = value
+        .lineSequence()
+        .mapNotNull { line ->
+            val parts = line.split('|', limit = 2)
+            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                ExchangeTimeOption(parts[0], parts[1])
+            } else null
+        }
+        .toList()
 
     override suspend fun seedSampleDataIfNeeded() = withContext(Dispatchers.IO) {
         database.withTransaction {
@@ -423,6 +615,7 @@ class RoomMahartiRepository(
                             reviewerID = 1,
                             reviewedUserID = 2,
                             ratingValue = 4.9,
+                            skillName = "Logo Design",
                             reviewText = "Clear and helpful exchange."
                         )
                     )

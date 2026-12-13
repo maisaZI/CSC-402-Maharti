@@ -1,0 +1,39 @@
+package com.example.maharti.viewmodel
+
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class FiltersUiState(
+    val category: String = "All",
+    val matchesOnly: Boolean = false,
+    val rating: String = "Any",
+    val sort: String = "Best match"
+)
+
+class FiltersViewModel(initial: FiltersUiState) : ViewModel() {
+    private val _uiState = MutableStateFlow(initial)
+    val uiState: StateFlow<FiltersUiState> = _uiState.asStateFlow()
+
+    fun setCategory(category: String) {
+        _uiState.update { it.copy(category = category) }
+    }
+
+    fun setMatchesOnly(matchesOnly: Boolean) {
+        _uiState.update { it.copy(matchesOnly = matchesOnly) }
+    }
+
+    fun setRating(rating: String) {
+        _uiState.update { it.copy(rating = rating) }
+    }
+
+    fun setSort(sort: String) {
+        _uiState.update { it.copy(sort = sort) }
+    }
+
+    fun resetFilters() {
+        _uiState.value = FiltersUiState(category = "All", matchesOnly = false, rating = "Any", sort = "Best match")
+    }
+}

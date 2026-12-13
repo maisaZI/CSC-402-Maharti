@@ -3,6 +3,7 @@ package com.example.maharti.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.maharti.data.ExchangeTimeOption
 import com.example.maharti.data.local.PendingRequestRow
 import com.example.maharti.data.local.RequestStatus
 import com.example.maharti.data.repository.MahartiRepository
@@ -18,7 +19,8 @@ data class ExchangeRequestReceiverUiState(
     val currentIndex: Int = 0,
     val isLoading: Boolean = true,
     val showDeclineDialog: Boolean = false,
-    val requestToDecline: PendingRequestRow? = null
+    val requestToDecline: PendingRequestRow? = null,
+    val actionError: String? = null
 )
 
 class ExchangeRequestReceiverViewModel(
@@ -55,10 +57,28 @@ class ExchangeRequestReceiverViewModel(
         }
     }
 
-    fun acceptRequest(requestId: Long, onAccepted: () -> Unit) {
+    fun acceptRequest(
+        requestId: Long,
+        agreedSlot: ExchangeTimeOption?,
+        alternateScheduleComment: String,
+        receiverContactPreference: String,
+        onAccepted: () -> Unit
+    ) {
         viewModelScope.launch {
-            repository.updateRequestStatus(requestId, RequestStatus.ACCEPTED)
-            onAccepted()
+            _uiState.update { it.copy(actionError = null) }
+            runCatching {
+                repository.acceptExchangeRequest(
+                    requestId = requestId,
+                    receiverId = userId,
+                    agreedSlot = agreedSlot,
+                    alternateScheduleComment = alternateScheduleComment,
+                    receiverContactPreference = receiverContactPreference
+                )
+            }.onSuccess {
+                onAccepted()
+            }.onFailure { error ->
+                _uiState.update { it.copy(actionError = error.message ?: "The request could not be accepted.") }
+            }
         }
     }
 

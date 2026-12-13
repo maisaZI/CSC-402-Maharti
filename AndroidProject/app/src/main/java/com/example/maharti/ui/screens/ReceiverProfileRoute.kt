@@ -14,6 +14,7 @@ fun ReceiverProfileRoute(
     studentId: Long,
     onBackClick: () -> Unit,
     onRequestExchange: () -> Unit,
+    onSeeAllReviews: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ReceiverProfileViewModel = viewModel(
         key = "receiver-profile-$studentId",
@@ -27,6 +28,7 @@ fun ReceiverProfileRoute(
         onRetry = viewModel::retry,
         onBackClick = onBackClick,
         onRequestExchange = onRequestExchange,
+        onSeeAllReviews = onSeeAllReviews,
         modifier = modifier
     )
 }

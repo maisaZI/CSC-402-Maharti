@@ -2,6 +2,8 @@ package com.example.maharti.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,11 +34,13 @@ private val SenderMuted = Color(0xFF51465E)
  * Developer: Samar Alasmakh
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun SenderProfileScreen(
     uiState: SenderProfileUiState,
     onRetry: () -> Unit,
     onEditProfile: () -> Unit,
     onLogOut: () -> Unit = {},
+    onSeeAllReviews: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val profile = uiState.profile
@@ -102,18 +106,24 @@ fun SenderProfileScreen(
                 Text("No reviews yet. Complete exchanges to receive reviews!", color = SenderMuted, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
             }
         } else {
-            profile.reviews.forEach { review ->
+            profile.reviews.take(1).forEach { review ->
                 Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(review.reviewerName, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SenderInk)
                             Text("★ ${review.ratingValue}", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = SenderPurple)
                         }
+                        if (review.skillName.isNotBlank()) {
+                            Text("Skill: ${review.skillName}", fontSize = 12.sp, color = SenderMuted)
+                        }
                         if (review.comment.isNotBlank()) {
                             Text(review.comment, fontSize = 12.sp, color = SenderMuted)
                         }
                     }
                 }
+            }
+            if (profile.reviews.size > 1) {
+                TextButton(onClick = onSeeAllReviews) { Text("See all reviews (${profile.reviews.size})") }
             }
         }
 
@@ -147,8 +157,13 @@ private fun SenderStatCard(number: String, caption: String, bg: Color, modifier:
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun SenderSkillRow(skills: List<String>, backgrounds: List<Color>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         skills.forEachIndexed { index, skill ->
             Surface(color = backgrounds[index % backgrounds.size], shape = RoundedCornerShape(18.dp)) {
                 Text(skill, color = SenderPurple, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,

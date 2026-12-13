@@ -15,9 +15,11 @@ object Routes {
     const val MY_EXCHANGES = "exchanges"
     const val NOTIFICATIONS = "notifications"
     const val REVIEW = "review/{exchangeId}"
+    const val REVIEWS = "reviews/{studentId}"
 
     fun receiverProfile(studentId: String) = "student_profile/$studentId"
     fun review(exchangeId: String) = "review/$exchangeId"
+    fun reviews(studentId: String) = "reviews/$studentId"
 
     val bottomBarRoutes = setOf(HOME, MY_PROFILE, MY_EXCHANGES, SEARCH)
 
